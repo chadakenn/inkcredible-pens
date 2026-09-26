@@ -177,7 +177,10 @@ export default function ProductPhotoField({
         </label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
-            type="url"
+            type="text"
+            inputMode="url"
+            autoCapitalize="none"
+            autoCorrect="off"
             value={linkDraft}
             onChange={(event) => {
               setLinkDraft(event.target.value)
