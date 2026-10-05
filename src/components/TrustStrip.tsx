@@ -17,8 +17,8 @@ const values = [
   },
   {
     Icon: Truck,
-    title: 'Free over $60',
-    blurb: 'Standard shipping is free over $60; canvas ships for $15.',
+    title: 'Sticker shipping',
+    blurb: 'Stickers ship free at $100; canvas rates are based on size.',
     accent: 'text-cyan',
     ring: 'border-cyan/30 bg-cyan/10',
   },
