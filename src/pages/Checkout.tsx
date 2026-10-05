@@ -775,11 +775,9 @@ export default function Checkout() {
           {regularItems.length > 0 && <p className="text-[11px] text-mute">
             {fulfillment === 'pickup'
               ? 'Free pickup in Findlay, Ohio · we’ll email or text when ready'
-              : hasCanvas || hasLargePrint
-              ? '$15 shipping for carts with canvas or large custom prints'
               : freeShip
-              ? `Free shipping on orders $${FREE_SHIPPING_THRESHOLD}+`
-              : `Flat $8 shipping · free on $${FREE_SHIPPING_THRESHOLD}+`}
+              ? `Free shipping on ${FREE_SHIPPING_THRESHOLD}+ in stickers · canvas shipping stays separate`
+              : 'Stickers and other merchandise ship for $8 per group · canvas rates are based on size'}
           </p>}
           {regularItems.length > 0 && <div className="flex items-center justify-between border-t border-line pt-3">
             <span className="font-display text-lg">Due for regular items</span>
