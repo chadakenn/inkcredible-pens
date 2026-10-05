@@ -10,9 +10,15 @@ export const CANVAS_SHIPPING_CENTS_BY_SIZE: Record<string, number> = {
 }
 
 function normalizedCanvasSize(item: CartItem): string {
-  return String(item.product.custom?.canvasSizeId || item.product.custom?.canvasSizeLabel || '')
-    .toLowerCase()
-    .replace(/[×"\s]|in(?:ches)?/g, '')
+  const selected = Object.values(item.product.custom?.selectedOptions ?? {}).join(' ')
+  const source = [
+    item.product.custom?.canvasSizeId,
+    item.product.custom?.canvasSizeLabel,
+    selected,
+    item.product.name,
+  ].filter(Boolean).join(' ')
+  const match = source.match(/(12\s*[x×]\s*16|16\s*[x×]\s*20|20\s*[x×]\s*32)/i)
+  return (match?.[1] ?? '').toLowerCase().replace(/[×\s]/g, 'x').replace(/xx+/g, 'x')
 }
 function isSticker(item: CartItem): boolean {
   return item.product.category.toLowerCase() === 'stickers' || item.product.custom?.type === 'logo'
