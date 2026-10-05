@@ -6,8 +6,8 @@ import { formatCustomCartMeta } from '../lib/customCartMeta'
 import { useCart } from '../store/cart'
 import {
   FREE_SHIPPING_THRESHOLD,
-  shippingDollarsForSubtotal,
-  isFreeShipping,
+  shippingDollarsForCart,
+  isFreeStickerShipping,
 } from '../data/shipping'
 import { useOrders } from '../store/orders'
 import ProductArt from '../components/ProductArt'
@@ -172,10 +172,11 @@ export default function Checkout() {
   const mixedQuoteCart = hasQuoteItems && regularItems.length > 0
   const quoteEstimate = quoteItems.reduce((sum, { product, qty }) => sum + product.price * qty, 0)
   const regularSubtotal = regularItems.reduce((sum, { product, qty }) => sum + product.price * qty, 0)
-  const hasCanvas = regularItems.some(({ product }) => product.category.toLowerCase() === 'canvas')
-  const hasLargePrint = regularItems.some(({ product }) => product.custom?.type === 'large-print')
-  const shippingEstimate = fulfillment === 'pickup' ? 0 : regularItems.length ? shippingDollarsForSubtotal(regularSubtotal, hasCanvas, hasLargePrint) : 0
-  const freeShip = regularItems.length > 0 && !hasCanvas && !hasLargePrint && isFreeShipping(regularSubtotal)
+  const stickerSubtotal = regularItems
+    .filter(({ product }) => product.category.toLowerCase() === 'stickers' || product.custom?.type === 'logo')
+    .reduce((sum, { product, qty }) => sum + product.price * qty, 0)
+  const shippingEstimate = fulfillment === 'pickup' ? 0 : regularItems.length ? shippingDollarsForCart(regularItems) : 0
+  const freeShip = stickerSubtotal > 0 && isFreeStickerShipping(stickerSubtotal)
   const grandTotal = regularSubtotal + shippingEstimate
 
   const successFlag = searchParams.get('success') === '1'
