@@ -15,8 +15,11 @@ export const FREE_SHIPPING_THRESHOLD_CENTS = 10000
 export const CANVAS_SHIPPING_CENTS_BY_SIZE = { '12x16': 1500, '16x20': 2000, '20x32': 3000 }
 
 function normalizedCanvasSize(line) {
-  return String(line.custom?.canvasSizeId || line.custom?.canvasSizeLabel || '')
-    .toLowerCase().replace(/[×"\\s]|in(?:ches)?/g, '')
+  const selected = Object.values(line.custom?.selectedOptions ?? {}).join(' ')
+  const source = [line.custom?.canvasSizeId, line.custom?.canvasSizeLabel, selected, line.description, line.name]
+    .filter(Boolean).join(' ')
+  const match = source.match(/(12\s*[x×]\s*16|16\s*[x×]\s*20|20\s*[x×]\s*32)/i)
+  return (match?.[1] ?? '').toLowerCase().replace(/[×\s]/g, 'x').replace(/xx+/g, 'x')
 }
 export function shippingCentsForLines(lines) {
   let stickerSubtotalCents = 0
