@@ -11,15 +11,31 @@ const CATALOG_FILE = path.resolve(__dirname, '../data/catalog/products.json')
 const CATALOG_SEED = path.join(__dirname, 'catalog-seed.json')
 
 export const FLAT_SHIPPING_CENTS = 800
-export const CANVAS_SHIPPING_CENTS = 1500
-export const LARGE_PRINT_SHIPPING_CENTS = 1500
-export const FREE_SHIPPING_THRESHOLD_CENTS = 6000
+export const FREE_SHIPPING_THRESHOLD_CENTS = 10000
+export const CANVAS_SHIPPING_CENTS_BY_SIZE = { '12x16': 1500, '16x20': 2000, '20x32': 3000 }
 
-export function shippingCentsForSubtotal(subtotalCents, hasCanvas = false, hasLargePrint = false) {
-  if (hasCanvas) return CANVAS_SHIPPING_CENTS
-  if (hasLargePrint) return LARGE_PRINT_SHIPPING_CENTS
-  const cents = Math.max(0, Math.round(Number(subtotalCents) || 0))
-  return cents >= FREE_SHIPPING_THRESHOLD_CENTS ? 0 : FLAT_SHIPPING_CENTS
+function normalizedCanvasSize(line) {
+  const selected = Object.values(line.custom?.selectedOptions ?? {}).join(' ')
+  const source = [line.custom?.canvasSizeId, line.custom?.canvasSizeLabel, selected, line.description, line.name]
+    .filter(Boolean).join(' ')
+  const match = source.match(/(12\s*[x×]\s*16|16\s*[x×]\s*20|20\s*[x×]\s*32)/i)
+  return (match?.[1] ?? '').toLowerCase().replace(/[×\s]/g, 'x').replace(/xx+/g, 'x')
+}
+export function shippingCentsForLines(lines) {
+  let stickerSubtotalCents = 0
+  let otherSubtotalCents = 0
+  let canvasShippingCents = 0
+  for (const line of lines) {
+    const lineCents = line.unitAmountCents * line.quantity
+    const category = line.catalogId ? catalogProductById(line.catalogId)?.category?.toLowerCase() : ''
+    if (line.custom?.type === 'canvas' || category === 'canvas') {
+      canvasShippingCents = Math.max(canvasShippingCents, CANVAS_SHIPPING_CENTS_BY_SIZE[normalizedCanvasSize(line)] ?? 1500)
+    } else if (line.custom?.type === 'logo' || category === 'stickers') stickerSubtotalCents += lineCents
+    else otherSubtotalCents += lineCents
+  }
+  const stickerShipping = stickerSubtotalCents > 0 && stickerSubtotalCents < FREE_SHIPPING_THRESHOLD_CENTS ? FLAT_SHIPPING_CENTS : 0
+  const otherShipping = otherSubtotalCents > 0 ? FLAT_SHIPPING_CENTS : 0
+  return stickerShipping + otherShipping + canvasShippingCents
 }
 
 function roundMoney(n) {
@@ -492,12 +508,7 @@ export function priceCart(items, localPickup = false) {
     (sum, line) => sum + line.unitAmountCents * line.quantity,
     0,
   )
-  const hasCanvas = lines.some((line) =>
-    line.custom?.type === 'canvas' ||
-    (line.catalogId && catalogProductById(line.catalogId)?.category?.toLowerCase() === 'canvas'),
-  )
-  const hasLargePrint = lines.some((line) => line.custom?.type === 'large-print')
-  const shippingCents = localPickup ? 0 : shippingCentsForSubtotal(subtotalCents, hasCanvas, hasLargePrint)
+  const shippingCents = localPickup ? 0 : shippingCentsForLines(lines)
   return {
     lines,
     subtotalCents,

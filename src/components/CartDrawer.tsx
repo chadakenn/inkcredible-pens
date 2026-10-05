@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Minus, Plus, Trash2, Truck, X } from 'lucide-react'
 import { formatCustomCartMeta } from '../lib/customCartMeta'
 import { customPreviewSrc } from '../lib/uploadCustomArtwork'
-import { FREE_SHIPPING_THRESHOLD, useCart } from '../store/cart'
+import { useCart } from '../store/cart'
+import { FREE_SHIPPING_THRESHOLD } from '../data/shipping'
 import ProductArt from './ProductArt'
 import LogoMark from './LogoMark'
 
@@ -24,12 +25,13 @@ export default function CartDrawer() {
 
   const total = subtotal()
   const count = totalCount()
-  const standardSubtotal = items.filter(({ product }) => product.custom?.estimateOnly !== true)
+  const stickerSubtotal = items
+    .filter(({ product }) => product.custom?.estimateOnly !== true && (product.category.toLowerCase() === 'stickers' || product.custom?.type === 'logo'))
     .reduce((sum, { product, qty }) => sum + product.price * qty, 0)
-  const hasCanvas = items.some(({ product }) => product.custom?.estimateOnly !== true && product.category.toLowerCase() === 'canvas')
-  const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - standardSubtotal)
-  const progress = Math.min(100, (standardSubtotal / FREE_SHIPPING_THRESHOLD) * 100)
-  const unlocked = !hasCanvas && remaining === 0 && standardSubtotal > 0
+  const hasCanvas = items.some(({ product }) => product.custom?.estimateOnly !== true && (product.category.toLowerCase() === 'canvas' || product.custom?.type === 'canvas'))
+  const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - stickerSubtotal)
+  const progress = Math.min(100, (stickerSubtotal / FREE_SHIPPING_THRESHOLD) * 100)
+  const unlocked = remaining === 0 && stickerSubtotal > 0
 
   const keepShopping = () => {
     closeCart()
@@ -74,12 +76,12 @@ export default function CartDrawer() {
           <div className="flex items-center gap-2 text-xs font-bold">
             <Truck className={`h-3.5 w-3.5 ${unlocked ? 'text-lime' : 'text-cyan'}`} />
             {hasCanvas ? (
-              <span className="text-mute">Canvas shipping: $15 for this cart.</span>
+              <span className="text-mute">Canvas shipping is calculated separately by size.</span>
             ) : unlocked ? (
-              <span className="text-lime">Free shipping unlocked — you legend.</span>
+              <span className="text-lime">Free sticker shipping unlocked — you legend.</span>
             ) : (
               <span className="text-mute">
-                <span className="text-cream">${remaining.toFixed(2)}</span> away from free shipping
+                <span className="text-cream">${remaining.toFixed(2)}</span> away from free sticker shipping
               </span>
             )}
           </div>

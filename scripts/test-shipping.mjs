@@ -1,19 +1,12 @@
 import assert from 'node:assert/strict'
-import {
-  FLAT_SHIPPING_CENTS,
-  CANVAS_SHIPPING_CENTS,
-  LARGE_PRINT_SHIPPING_CENTS,
-  FREE_SHIPPING_THRESHOLD_CENTS,
-  shippingCentsForSubtotal,
-} from '../server/pricing.mjs'
-
-assert.equal(FREE_SHIPPING_THRESHOLD_CENTS, 6000)
-assert.equal(shippingCentsForSubtotal(5999), FLAT_SHIPPING_CENTS)
-assert.equal(shippingCentsForSubtotal(6000), 0)
-assert.equal(shippingCentsForSubtotal(6001), 0)
-assert.equal(shippingCentsForSubtotal(3500, true), CANVAS_SHIPPING_CENTS)
-assert.equal(shippingCentsForSubtotal(8500, true), CANVAS_SHIPPING_CENTS)
-assert.equal(shippingCentsForSubtotal(3500, false, true), LARGE_PRINT_SHIPPING_CENTS)
-assert.equal(shippingCentsForSubtotal(8500, false, true), LARGE_PRINT_SHIPPING_CENTS)
-
+import { FLAT_SHIPPING_CENTS, FREE_SHIPPING_THRESHOLD_CENTS, shippingCentsForLines } from '../server/pricing.mjs'
+const line = (amount, custom) => ({ unitAmountCents: amount, quantity: 1, catalogId: null, custom })
+assert.equal(FREE_SHIPPING_THRESHOLD_CENTS, 10000)
+assert.equal(shippingCentsForLines([line(9999, { type: 'logo' })]), FLAT_SHIPPING_CENTS)
+assert.equal(shippingCentsForLines([line(10000, { type: 'logo' })]), 0)
+assert.equal(shippingCentsForLines([line(12000, { type: 'photo-freshie' })]), FLAT_SHIPPING_CENTS)
+assert.equal(shippingCentsForLines([line(10000, { type: 'logo' }), line(12000, { type: 'photo-freshie' })]), FLAT_SHIPPING_CENTS)
+assert.equal(shippingCentsForLines([line(3500, { type: 'canvas', canvasSizeId: '12x16' })]), 1500)
+assert.equal(shippingCentsForLines([line(6500, { type: 'canvas', canvasSizeId: '16x20' })]), 2000)
+assert.equal(shippingCentsForLines([line(8500, { type: 'canvas', canvasSizeId: '20x32' })]), 3000)
 console.log('shipping boundary regression test passed')
