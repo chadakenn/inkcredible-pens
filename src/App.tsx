@@ -7,6 +7,7 @@ import Toast from './components/Toast'
 import ScrollToTop from './components/ScrollToTop'
 import NavProgress from './components/NavProgress'
 import AnnouncementBar from './components/AnnouncementBar'
+import SpecialsBanner from './components/SpecialsBanner'
 import AnalyticsTracker from './components/AnalyticsTracker'
 import Home from './pages/Home'
 import { useCatalog } from './store/catalog'
@@ -62,6 +63,7 @@ export default function App() {
       <NavProgress />
       <AnnouncementBar />
       <Header />
+      <SpecialsBanner />
       <main className="flex-1">
         <PageFade>
         <Suspense fallback={<PageLoader />}>

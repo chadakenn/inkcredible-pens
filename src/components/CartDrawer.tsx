@@ -7,10 +7,13 @@ import { useCart } from '../store/cart'
 import { FREE_SHIPPING_THRESHOLD } from '../data/shipping'
 import ProductArt from './ProductArt'
 import LogoMark from './LogoMark'
+import { useCartPrice } from '../lib/specials'
+import SpecialProgress from './SpecialProgress'
 
 export default function CartDrawer() {
   const { isOpen, closeCart, items, setQty, removeItem, subtotal, totalCount } = useCart()
   const navigate = useNavigate()
+  const {price, loading, error} = useCartPrice(items, 'shipping', isOpen)
 
   useEffect(() => {
     if (!isOpen) return
@@ -23,7 +26,7 @@ export default function CartDrawer() {
 
   if (!isOpen) return null
 
-  const total = subtotal()
+  const total = subtotal() - (price?.discountCents ?? 0) / 100
   const count = totalCount()
   const stickerSubtotal = items
     .filter(({ product }) => product.custom?.estimateOnly !== true && (product.category.toLowerCase() === 'stickers' || product.custom?.type === 'logo'))
@@ -228,11 +231,15 @@ export default function CartDrawer() {
 
         {items.length > 0 && (
           <div className="space-y-3 border-t border-line p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-5">
+            {price && <SpecialProgress applied={price.applied}/>}
+            {price && price.discountCents > 0 && <div className="flex justify-between text-sm text-lime"><span>Bundle savings</span><span>−${(price.discountCents/100).toFixed(2)}</span></div>}
+            {loading && <p className="text-xs text-mute">Checking current specials…</p>}
+            {error && <p className="text-xs text-mute">Specials will be verified at checkout.</p>}
             <div className="flex items-center justify-between">
               <span className="text-mute">Subtotal</span>
               <span className="font-display text-xl text-lime">${total.toFixed(2)}</span>
             </div>
-            <p className="text-xs text-mute">Demo checkout — no real payments charged.</p>
+            <p className="text-xs text-mute">Shipping and current specials are verified at checkout.</p>
             <Link to="/checkout" onClick={closeCart} className="btn-primary min-h-11 w-full">
               Checkout
             </Link>

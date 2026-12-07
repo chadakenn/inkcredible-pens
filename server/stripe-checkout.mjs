@@ -553,6 +553,7 @@ app.post('/api/create-checkout-session', checkoutCreateLimiter, async (req, res)
     return res.status(400).json({ error: code, message: err instanceof Error ? err.message : code })
   }
 
+  if (req.body?.expectedTotalCents != null && req.body.expectedTotalCents !== priced.totalCents) return res.status(409).json({error:'pricing_changed'})
   const localPickup = fulfillment === 'pickup'
   const customer = {
     email: String(email),

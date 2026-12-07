@@ -12,6 +12,8 @@ import {
 import { useOrders } from '../store/orders'
 import ProductArt from '../components/ProductArt'
 import LogoMark from '../components/LogoMark'
+import { useCartPrice } from '../lib/specials'
+import SpecialProgress from '../components/SpecialProgress'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { trackBeginCheckout, trackPurchase } from '../lib/analytics'
 
@@ -171,11 +173,12 @@ export default function Checkout() {
   const quoteOnly = hasQuoteItems && regularItems.length === 0
   const mixedQuoteCart = hasQuoteItems && regularItems.length > 0
   const quoteEstimate = quoteItems.reduce((sum, { product, qty }) => sum + product.price * qty, 0)
-  const regularSubtotal = regularItems.reduce((sum, { product, qty }) => sum + product.price * qty, 0)
+  const {price: livePrice, loading: pricingLoading, error: pricingError} = useCartPrice(regularItems, fulfillment)
+  const regularSubtotal = livePrice ? livePrice.subtotalCents / 100 : regularItems.reduce((sum, { product, qty }) => sum + product.price * qty, 0)
   const stickerSubtotal = regularItems
     .filter(({ product }) => product.category.toLowerCase() === 'stickers' || product.custom?.type === 'logo')
     .reduce((sum, { product, qty }) => sum + product.price * qty, 0)
-  const shippingEstimate = fulfillment === 'pickup' ? 0 : regularItems.length ? shippingDollarsForCart(regularItems) : 0
+  const shippingEstimate = livePrice ? livePrice.shippingCents / 100 : fulfillment === 'pickup' ? 0 : regularItems.length ? shippingDollarsForCart(regularItems) : 0
   const freeShip = stickerSubtotal > 0 && isFreeStickerShipping(stickerSubtotal)
   const grandTotal = regularSubtotal + shippingEstimate
 
@@ -356,6 +359,7 @@ export default function Checkout() {
 
   const onPayWithStripe = async () => {
     setPayError(null)
+    if (!livePrice) { setPayError('Wait for the current cart price to be verified.'); return }
     if (fulfillment === 'pickup' && !pickupTermsAccepted) {
       setPayError('Please confirm the local pickup policy before continuing.')
       return
@@ -403,6 +407,7 @@ export default function Checkout() {
           phone: phone.trim(),
           fulfillment,
           returnOrigin: window.location.origin,
+          expectedTotalCents: livePrice.totalCents,
           items: items.map(({ product, qty }) => ({
             productId: product.id,
             quantity: qty,
@@ -422,7 +427,7 @@ export default function Checkout() {
         return
       }
       if (!res.ok || !data.url) {
-        setPayError(data.error || `Checkout failed (${res.status})`)
+        setPayError(data.error === 'pricing_changed' ? 'The cart price changed. Review the updated total and try again.' : data.error || `Checkout failed (${res.status})`)
         return
       }
       trackBeginCheckout(regularItems, regularSubtotal)
@@ -649,7 +654,7 @@ export default function Checkout() {
             {hasQuoteItems ? <button type="button" onClick={onSubmitQuote} disabled={paying} className="btn-primary min-h-11 w-full sm:w-auto disabled:opacity-60">{paying ? <><Loader2 className="h-4 w-4 animate-spin" /> Submitting…</> : <>Submit quote request · no charge</>}</button> : <button
               type="button"
               onClick={onPayWithStripe}
-              disabled={paying}
+              disabled={paying || !livePrice}
               className="btn-primary min-h-11 w-full sm:w-auto disabled:opacity-60"
             >
               {paying ? (
@@ -657,7 +662,153 @@ export default function Checkout() {
                   <Loader2 className="h-4 w-4 animate-spin" /> Redirecting…
                 </>
               ) : (
-                <>Pay with Stripe · ${grandTotal.toFixed(2)}</>
+                <>{pricingLoading ? 'Checking price…' : pricingError ? 'Price unavailable' : 'Pay with Stripe · 
+              )}
+            </button>}
+            {IS_DEV && !hasQuoteItems && (
+              <button type="submit" className="btn-ghost min-h-11 w-full sm:w-auto">
+                Save demo order (no charge)
+              </button>
+            )}
+          </div>
+        </form>
+      </div>
+
+      <aside className="h-fit rounded-2xl border border-line bg-ink-2 p-5 shadow-[0_0_40px_rgba(34,211,238,0.06)] lg:sticky lg:top-24 lg:self-start">
+        <h2 className="font-display text-xl">Order summary</h2>
+        <p className="mt-1 text-xs text-mute">
+          {items.reduce((n, i) => n + i.qty, 0)} item
+          {items.reduce((n, i) => n + i.qty, 0) === 1 ? '' : 's'}
+        </p>
+        <ul className="mt-4 space-y-3">
+          {items.map(({ product, qty }) => (
+            <li key={product.id} className="flex gap-3">
+              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-ink-3">
+                {customPreviewSrc(product.custom) ? (
+                  <img
+                    src={customPreviewSrc(product.custom)}
+                    alt=""
+                    className="h-full w-full object-contain bg-ink p-1"
+                  />
+                ) : (
+                  <ProductArt product={product} className="h-full w-full" />
+                )}
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-pink px-1 text-[10px] font-extrabold text-white">
+                  {qty}
+                </span>
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 break-words text-sm font-bold leading-snug">{product.name}</p>
+                <p className="text-xs text-mute">
+                  {formatCustomCartMeta(product.custom) ??
+                    `${product.category} · $${product.price.toFixed(2)} each`}
+                </p>
+                {product.custom?.bannerSides && (
+                  <p className="text-[11px] text-mute">
+                    {product.custom.bannerSides === 'double' ? 'Double-sided' : 'Single-sided'}
+                    {product.custom.bannerWidthFt && product.custom.bannerHeightFt
+                      ? ` · ${product.custom.bannerWidthFt}×${product.custom.bannerHeightFt} ft`
+                      : ''}
+                  </p>
+                )}
+                {product.custom?.bannerNotes && (
+                  <p className="line-clamp-2 text-[11px] text-mute">
+                    Notes: {product.custom.bannerNotes}
+                  </p>
+                )}
+                {product.custom?.canvasFinish && product.custom.type === 'canvas' && (
+                  <p className="text-[11px] text-mute">
+                    {product.custom.canvasFinish === 'framed' ? 'Framed' : 'Stretched'}
+                    {product.custom.canvasSizeLabel
+                      ? ` · ${product.custom.canvasSizeLabel}`
+                      : ''}
+                  </p>
+                )}
+                {product.custom?.canvasNotes && (
+                  <p className="line-clamp-2 text-[11px] text-mute">
+                    Notes: {product.custom.canvasNotes}
+                  </p>
+                )}
+                {product.custom?.cardNotes && (
+                  <p className="line-clamp-2 text-[11px] text-mute">
+                    Notes: {product.custom.cardNotes}
+                  </p>
+                )}
+                {product.custom?.estimateOnly && (
+                  <p className="text-[11px] font-bold text-lavender">
+                    Estimated price only — nothing charged today
+                  </p>
+                )}
+                {product.custom?.freshieScent && (
+                  <p className="text-[11px] font-bold text-cyan">
+                    Scent: {product.custom.freshieScent}
+                  </p>
+                )}
+                {product.custom?.freshieNote && (
+                  <p className="line-clamp-2 text-[11px] text-mute">
+                    Note: {product.custom.freshieNote}
+                  </p>
+                )}
+                {product.custom?.logoComingByEmail && (
+                  <p className="text-[11px] font-bold text-lavender">
+                    {product.custom.type === 'banner' || product.custom.type === 'canvas' || product.custom.type === 'business-cards' || product.custom.type === 'thank-you-cards'
+                      ? 'Artwork coming by email'
+                      : 'Logo coming by email'}
+                  </p>
+                )}
+              </div>
+              <p className="shrink-0 text-sm font-bold text-lime">
+                {product.custom?.estimateOnly ? '~' : ''}${(product.price * qty).toFixed(2)}
+              </p>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-5 space-y-2 border-t border-line pt-4 text-sm">
+          {hasQuoteItems && <div className="flex items-center justify-between"><span className="text-mute">Custom quote estimate</span><span className="font-bold text-lavender">~${quoteEstimate.toFixed(2)}</span></div>}
+          {livePrice && <SpecialProgress applied={livePrice.applied}/>}
+          {livePrice && livePrice.discountCents > 0 && <p className="text-lime font-bold">Bundle savings: −${(livePrice.discountCents/100).toFixed(2)}</p>}
+          {pricingError && <p role="alert" className="text-pink">Could not verify the current price. Please refresh or try again shortly.</p>}
+          {regularItems.length > 0 && <div className="flex items-center justify-between"><span className="text-mute">Regular products (after specials)</span><span className="font-bold">${regularSubtotal.toFixed(2)}</span></div>}
+          {regularItems.length > 0 && <div className="flex items-center justify-between gap-3">
+            <span className="text-mute">{fulfillment === 'pickup' ? 'Local pickup' : 'Shipping'}</span>
+            <span className="text-right font-bold text-cream">
+              {freeShip ? (
+                <span className="text-lime">$0.00 · free</span>
+              ) : (
+                <span>${shippingEstimate.toFixed(2)}</span>
+              )}
+            </span>
+          </div>}
+          {regularItems.length > 0 && <p className="text-[11px] text-mute">
+            {fulfillment === 'pickup'
+              ? 'Free pickup in Findlay, Ohio · we’ll email or text when ready'
+              : freeShip
+              ? `Free shipping on ${FREE_SHIPPING_THRESHOLD}+ in stickers · canvas shipping stays separate`
+              : 'Stickers and other merchandise ship for $8 per group · canvas rates are based on size'}
+          </p>}
+          {regularItems.length > 0 && <div className="flex items-center justify-between border-t border-line pt-3">
+            <span className="font-display text-lg">Due for regular items</span>
+            <span className="font-display text-xl text-lime">
+              ${grandTotal.toFixed(2)}
+            </span>
+          </div>}
+          {hasQuoteItems && <p className="border-t border-line pt-3 text-xs text-mute">The quote estimate is not included in any amount due. Final quote price and shipping will be confirmed before payment.</p>}
+        </div>
+
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-line bg-ink/60 px-3 py-2.5">
+          <Lock className="h-3.5 w-3.5 shrink-0 text-cyan" />
+          <p className="text-[11px] leading-snug text-mute">
+            {IS_DEV
+              ? 'Test mode via Stripe Checkout — no live charges until live keys are configured.'
+              : 'Payments are processed securely by Stripe. Your card details never touch this site.'}
+          </p>
+        </div>
+      </aside>
+    </div>
+  )
+}
+ + grandTotal.toFixed(2)}</>
               )}
             </button>}
             {IS_DEV && !hasQuoteItems && (

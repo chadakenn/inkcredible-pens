@@ -56,6 +56,7 @@ import ManagerDashboard from '../components/admin/ManagerDashboard'
 import QuotesPanel from '../components/admin/QuotesPanel'
 import FilesPanel from '../components/admin/FilesPanel'
 import ActivityPanel from '../components/admin/ActivityPanel'
+import SpecialsPanel from '../components/admin/SpecialsPanel'
 import ProductPhotoField from '../components/admin/ProductPhotoField'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
@@ -166,7 +167,7 @@ function CanvasPriceEditor({
   )
 }
 
-type AdminTab = 'dashboard' | 'products' | 'scents' | 'orders' | 'quotes' | 'files' | 'activity'
+type AdminTab = 'dashboard' | 'products' | 'scents' | 'orders' | 'quotes' | 'files' | 'activity' | 'specials'
 
 interface ProductEditForm {
   id: string
@@ -195,13 +196,14 @@ const TABS: { id: AdminTab; label: string; icon: typeof Package }[] = [
   { id: 'quotes', label: 'Quotes', icon: FileText },
   { id: 'files', label: 'Files', icon: FolderOpen },
   { id: 'products', label: 'Products', icon: Package },
+  { id: 'specials', label: 'Specials', icon: Star },
   { id: 'scents', label: 'Scents', icon: Droplets },
   { id: 'orders', label: 'Orders', icon: ClipboardList },
   { id: 'activity', label: 'Activity', icon: Activity },
 ]
 
 function parseTab(raw: string | null): AdminTab {
-  if (raw === 'dashboard' || raw === 'quotes' || raw === 'files' || raw === 'scents' || raw === 'orders' || raw === 'products' || raw === 'activity') return raw
+  if (raw === 'dashboard' || raw === 'quotes' || raw === 'files' || raw === 'scents' || raw === 'orders' || raw === 'products' || raw === 'activity' || raw === 'specials') return raw
   return 'dashboard'
 }
 
@@ -739,6 +741,7 @@ export default function Admin() {
       {!showAccounts && tab === 'quotes' && <QuotesPanel />}
       {!showAccounts && tab === 'files' && <FilesPanel />}
       {!showAccounts && tab === 'activity' && <ActivityPanel />}
+      {!showAccounts && tab === 'specials' && <SpecialsPanel />}
 
       {!showAccounts && tab === 'products' && (
         <div>
