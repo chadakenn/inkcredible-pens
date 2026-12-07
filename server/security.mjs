@@ -184,8 +184,8 @@ export function assertCartWithinLimits(items) {
   }
   for (const raw of items) {
     const row = raw && typeof raw === 'object' ? raw : {}
-    const qty = Math.round(Number(row.quantity ?? row.qty) || 1)
-    if (qty < 1 || qty > CART_LIMITS.maxQuantityPerLine) {
+    const qty = Number(row.quantity ?? row.qty ?? 1)
+    if (!Number.isInteger(qty) || qty < 1 || qty > CART_LIMITS.maxQuantityPerLine) {
       throw Object.assign(new Error('quantity_out_of_range'), { code: 'quantity_out_of_range' })
     }
     const config = row.config ?? row.custom ?? null

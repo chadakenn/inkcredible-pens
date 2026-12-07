@@ -26,7 +26,8 @@ export default function CartDrawer() {
 
   if (!isOpen) return null
 
-  const total = subtotal() - (price?.discountCents ?? 0) / 100
+  const quoteEstimate = items.filter(({product}) => product.custom?.estimateOnly === true).reduce((sum,{product,qty})=>sum+product.price*qty,0)
+  const total = price ? price.subtotalCents/100 + quoteEstimate : subtotal()
   const count = totalCount()
   const stickerSubtotal = items
     .filter(({ product }) => product.custom?.estimateOnly !== true && (product.category.toLowerCase() === 'stickers' || product.custom?.type === 'logo'))
