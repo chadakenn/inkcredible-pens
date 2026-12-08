@@ -26,6 +26,7 @@ jobs:
       - run: npm run test:admin-auth
       - run: npm run test:catalog-management
       - run: npm run test:quote-workflow
+      - run: node scripts/test-mobile-http.mjs
       - run: npm run lint
 
       - run: npm run build
