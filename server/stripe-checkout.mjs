@@ -21,6 +21,7 @@ import { markQuotePaid, mountQuotes, quoteShippingCents } from './quotes.mjs'
 import { assertAdminPinSafeToBoot, mountAdminAuth } from './adminAuth.mjs'
 import { activityMiddleware, mountActivity } from './activity.mjs'
 import { mountStoreSettings } from './store-settings.mjs'
+import { mountMobileNotifications, startMobileNotifications } from './mobile-notifications.mjs'
 import { mountSeo } from './seo.mjs'
 import { priceCart } from './pricing.mjs'
 import {
@@ -175,6 +176,7 @@ app.use(activityMiddleware)
 mountAdminAuth(app)
 mountActivity(app)
 mountStoreSettings(app)
+mountMobileNotifications(app)
 mountUploads(app)
 mountCustomerFiles(app)
 mountOrders(app)
@@ -659,4 +661,5 @@ app.listen(PORT, BIND_HOST, () => {
   }
   startRetentionJobs({ cleanupCheckouts: cleanupAbandonedCheckouts })
   startTrackingPoll()
+  startMobileNotifications()
 })
