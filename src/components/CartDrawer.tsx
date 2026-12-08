@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useCartPricing } from '../hooks/useCartPricing'
 import { Link, useNavigate } from 'react-router-dom'
 import { Minus, Plus, Trash2, Truck, X } from 'lucide-react'
 import { formatCustomCartMeta } from '../lib/customCartMeta'
@@ -11,6 +12,7 @@ import LogoMark from './LogoMark'
 export default function CartDrawer() {
   const { isOpen, closeCart, items, setQty, removeItem, subtotal, totalCount } = useCart()
   const navigate = useNavigate()
+  const pricing=useCartPricing(items,'shipping',isOpen)
 
   useEffect(() => {
     if (!isOpen) return
@@ -23,7 +25,8 @@ export default function CartDrawer() {
 
   if (!isOpen) return null
 
-  const total = subtotal()
+  const savings=(pricing.data?.discountCents??0)/100
+  const total = pricing.data ? pricing.data.subtotalCents/100 + items.filter(({product})=>product.custom?.estimateOnly===true).reduce((sum,{product,qty})=>sum+product.price*qty,0) : subtotal()
   const count = totalCount()
   const stickerSubtotal = items
     .filter(({ product }) => product.custom?.estimateOnly !== true && (product.category.toLowerCase() === 'stickers' || product.custom?.type === 'logo'))
@@ -232,7 +235,10 @@ export default function CartDrawer() {
               <span className="text-mute">Subtotal</span>
               <span className="font-display text-xl text-lime">${total.toFixed(2)}</span>
             </div>
-            <p className="text-xs text-mute">Demo checkout — no real payments charged.</p>
+            {savings>0 && <p className="font-bold text-lime">Bundle savings: ${savings.toFixed(2)} USD</p>}
+            {pricing.error && <button type="button" onClick={pricing.refresh} className="text-xs text-pink">Pricing not verified. Retry</button>}
+            {!pricing.data&&!pricing.error&&items.some(({product})=>product.custom?.estimateOnly!==true)&&<p className="text-xs text-mute">Checking current specials…</p>}
+            <p className="text-xs text-mute">Final pricing and shipping verified at checkout.</p>
             <Link to="/checkout" onClick={closeCart} className="btn-primary min-h-11 w-full">
               Checkout
             </Link>
