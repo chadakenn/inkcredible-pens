@@ -17,6 +17,7 @@ jobs:
 
       - run: npm ci
 
+      - run: node scripts/test-mobile-notifications.mjs
       - run: npm run lint
 
       - run: npm run build
