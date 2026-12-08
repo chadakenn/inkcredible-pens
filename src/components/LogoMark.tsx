@@ -1,4 +1,4 @@
-/** Main Inkcredible store logo (graffiti wordmark + CREATE · INSPIRE · STAND OUT). */
+/** Official Inkcredible Pens cat wordmark; separate from Inkcredible Graphics. */
 export default function LogoMark({
   size = 'md',
   showWord = false,
@@ -31,9 +31,9 @@ export default function LogoMark({
   return (
     <span className={`inline-flex items-center gap-2.5 min-w-0 ${className}`.trim()}>
       <img
-        src="/inkcredible-pens-logo.jpg?v=4"
+        src="/inkcredible-cat-logo.png"
         alt="Inkcredible"
-        className={`${img} max-w-[min(100%,18rem)] object-contain rounded-md sm:max-w-[min(100%,22rem)]`}
+        className={`${img} max-w-[min(100%,18rem)] object-contain sm:max-w-[min(100%,22rem)]`}
         draggable={false}
       />
       {showWord && (
