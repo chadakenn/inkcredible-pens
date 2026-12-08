@@ -21,6 +21,7 @@ import { markQuotePaid, mountQuotes, quoteShippingCents } from './quotes.mjs'
 import { assertAdminPinSafeToBoot, mountAdminAuth } from './adminAuth.mjs'
 import { activityMiddleware, mountActivity } from './activity.mjs'
 import { mountStoreSettings } from './store-settings.mjs'
+import { mountAndroidUpdates } from './android-updates.mjs'
 import { mountSeo } from './seo.mjs'
 import { priceCart } from './pricing.mjs'
 import {
@@ -175,6 +176,7 @@ app.use(activityMiddleware)
 mountAdminAuth(app)
 mountActivity(app)
 mountStoreSettings(app)
+mountAndroidUpdates(app)
 mountUploads(app)
 mountCustomerFiles(app)
 mountOrders(app)
