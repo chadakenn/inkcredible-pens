@@ -9,6 +9,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const INDEX_FILE = path.resolve(__dirname, '../dist/index.html')
 const ORIGIN = 'https://inkcredible.kennedyshome.com'
 const DEFAULT_IMAGE = `${ORIGIN}/inkcredible-main-logo.jpg`
+const PENS_BRAND_IMAGE = `${ORIGIN}/inkcredible-cat-social.png`
+const PENS_BRAND_ROUTES = new Set(['/', '/pens', '/stickers', '/freshies', '/shop', '/custom/photo-freshie'])
 const META_PATTERN = /<!-- SEO_META_START -->[\s\S]*?<!-- SEO_META_END -->/
 const LOCAL_PRODUCT_IMAGE = /^\/uploads\/products\/([a-f0-9-]{36}\.(?:jpe?g|png|webp|gif))$/i
 
@@ -94,7 +96,7 @@ function metaBlock({ title, description, pathname, image = DEFAULT_IMAGE, shareI
     '@type': 'OnlineStore',
     name: 'Inkcredible',
     url: ORIGIN,
-    image: DEFAULT_IMAGE,
+    image,
     email: 'inkcredible.pens@gmail.com',
     sameAs: [
       'https://www.facebook.com/profile.php?id=61560788565817',
@@ -189,7 +191,8 @@ export function renderSeoDocument(pathname, products = readProducts()) {
 
   const customSlug = route.startsWith('/custom/') ? route.slice('/custom/'.length) : null
   const details = (customSlug && CUSTOM_META.get(customSlug)) || PAGE_META.get(route) || PAGE_META.get('/')
-  return index.replace(META_PATTERN, metaBlock({ title: details[0], description: details[1], pathname: route }))
+  const image = PENS_BRAND_ROUTES.has(route) ? PENS_BRAND_IMAGE : DEFAULT_IMAGE
+  return index.replace(META_PATTERN, metaBlock({ title: details[0], description: details[1], pathname: route, image }))
 }
 
 export function sitemapXml(products = readProducts()) {
