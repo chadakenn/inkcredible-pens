@@ -17,6 +17,8 @@ jobs:
 
       - run: npm ci
 
+      - run: node scripts/test-bundle-specials.mjs
+      - run: npm run test:shipping
       - run: npm run lint
 
       - run: npm run build

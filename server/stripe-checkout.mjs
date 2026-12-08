@@ -432,6 +432,7 @@ function fulfillCheckoutSession(session) {
     total,
     shippingCents: pending.shippingCents,
     subtotalCents: pending.subtotalCents,
+    discountCents: pending.discountCents,
     fulfillment: pending.fulfillment || pending.customer?.fulfillment || 'shipping',
     status: 'new',
     paid: true,
@@ -498,6 +499,16 @@ const checkoutCreateLimiter = createRateLimiter({
   name: 'create-checkout',
 })
 
+const cartPricingLimiter=createRateLimiter({windowMs:60000,max:120,name:'cart-pricing'})
+app.post('/api/cart/pricing',cartPricingLimiter,(req,res)=>{
+  try{
+    const items=req.body?.items
+    assertCartWithinLimits(items)
+    if(items.some(item=>item?.config?.estimateOnly===true))return res.status(400).json({error:'quote_required'})
+    const {lines:_,...totals}=priceCart(items,req.body?.fulfillment==='pickup')
+    res.json(totals)
+  }catch(err){res.status(400).json({error:err?.code||'pricing_failed'})}
+})
 app.post('/api/create-checkout-session', checkoutCreateLimiter, async (req, res) => {
   if (!secret) {
     return res.status(503).json({ error: 'missing_stripe_key' })
@@ -541,6 +552,8 @@ app.post('/api/create-checkout-session', checkoutCreateLimiter, async (req, res)
     return res.status(400).json({ error: code, message: err instanceof Error ? err.message : code })
   }
 
+  if(req.body?.expectedTotalCents!==undefined&&req.body.expectedTotalCents!==priced.totalCents)
+    return res.status(409).json({error:'Cart pricing changed. Review the updated total before paying.'})
   const localPickup = fulfillment === 'pickup'
   const customer = {
     email: String(email),
@@ -559,6 +572,7 @@ app.post('/api/create-checkout-session', checkoutCreateLimiter, async (req, res)
     status: 'pending',
     customer,
     lines: priced.lines,
+    discountCents: priced.discountCents,
     subtotalCents: priced.subtotalCents,
     shippingCents: priced.shippingCents,
     totalCents: priced.totalCents,

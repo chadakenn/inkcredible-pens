@@ -170,6 +170,7 @@ export function createPaidOrder(input) {
     order.shippingCents = Math.round(Number(input.shippingCents))
   }
   if (input.checkoutId) order.checkoutId = String(input.checkoutId)
+  if (input.discountCents != null) order.discountCents = Math.round(Number(input.discountCents))
   if (input.subtotalCents != null) order.subtotalCents = Math.round(Number(input.subtotalCents))
 
   orders.unshift(order)
