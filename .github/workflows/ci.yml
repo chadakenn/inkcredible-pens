@@ -17,6 +17,7 @@ jobs:
 
       - run: npm ci
 
+      - run: node scripts/test-listing-draft.mjs
       - run: npm run lint
 
       - run: npm run build
