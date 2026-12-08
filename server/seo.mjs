@@ -34,14 +34,14 @@ export async function renderProductShareImage(source) {
 }
 
 const PAGE_META = new Map([
-  ['/', ['Inkcredible Pens', 'Handmade pens, stickers, car freshies, canvas prints, and custom graphics from Inkcredible.']],
-  ['/shop', ['Shop Inkcredible', 'Shop handmade pens, stickers, car freshies, canvas prints, and custom creations.']],
-  ['/pens', ['Handmade Pens | Inkcredible', 'Shop colorful handmade pens created by Inkcredible.']],
-  ['/stickers', ['Custom Stickers | Inkcredible', 'Shop stickers and order custom logo stickers from Inkcredible.']],
-  ['/freshies', ['Car Freshies | Inkcredible', 'Shop handmade scented car freshies from Inkcredible.']],
+  ['/', ['Handmade Pens, Stickers & Gifts | Inkcredible Pens', 'Shop handmade pens, funny vinyl stickers, scented car freshies, canvas prints and custom graphics from Inkcredible Pens in Ohio.']],
+  ['/shop', ['Shop Pens, Stickers & Custom Gifts | Inkcredible', 'Browse handmade pens, sarcastic vinyl stickers, scented car freshies, canvas prints and custom creations from Inkcredible Pens.']],
+  ['/pens', ['Handmade Beaded Pens | Inkcredible Pens', 'Shop colorful handmade beaded pens with funny sayings and personality, made to order by Inkcredible Pens in Ohio.']],
+  ['/stickers', ['Funny Vinyl & Custom Stickers | Inkcredible Pens', 'Shop funny and sarcastic vinyl stickers, faith designs, encouragement, animal stickers and custom logo stickers from Inkcredible Pens.']],
+  ['/freshies', ['Handmade Scented Car Freshies | Inkcredible Pens', 'Shop handmade scented car freshies and choose a fragrance to personalize your ride. Explore custom photo freshies at Inkcredible Pens.']],
   ['/canvas', ['Canvas Prints | Inkcredible', 'Turn your favorite image into a custom canvas print.']],
   ['/custom', ['Custom Creations | Inkcredible', 'Order custom graphics, signs, cards, stickers, banners, and more.']],
-  ['/contact', ['Contact Inkcredible', 'Contact Inkcredible about an order or custom project.']],
+  ['/contact', ['Contact Inkcredible Pens | Orders & Custom Gifts', 'Contact Inkcredible Pens for help with your order, product questions or a custom project. Get in touch with our Ohio handmade gift shop.']],
   ['/shipping-returns', ['Shipping & Returns | Inkcredible', 'Inkcredible shipping rates, return eligibility, custom-product policy, and help for damaged orders.']],
 ])
 
@@ -147,14 +147,96 @@ function merchantText(value, maxLength) {
     .slice(0, maxLength)
 }
 
+
+const CATEGORY_LINKS = [
+  ['/pens', 'Pens', 'Handmade beaded pens', 'Colorful handmade pens with sarcastic sayings and personality.'],
+  ['/stickers', 'Stickers', 'Funny vinyl stickers', 'Browse funny, sarcastic, faith, animal and encouragement designs, or order custom logo stickers.'],
+  ['/freshies', 'Car Freshies', 'Scented car freshies', 'Find a freshie design and choose a scent for your car.'],
+  ['/canvas', 'Canvas', 'Canvas prints', 'Explore wall art and create custom canvas prints from your photos.'],
+  ['/custom', 'Custom', 'Custom studio', 'Explore logo stickers, banners, large prints, business cards, thank-you cards and photo freshies.'],
+]
+
+function shortenText(value, maxLength) {
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim()
+  const chars = Array.from(text)
+  if (chars.length <= maxLength) return text
+  const prefix = chars.slice(0, maxLength - 1).join('')
+  const boundary = prefix.lastIndexOf(' ')
+  return (boundary > prefix.length * 0.7 ? prefix.slice(0, boundary) : prefix).trimEnd() + '…'
+}
+
+function productTitle(product) {
+  const suffix = ' | Inkcredible'
+  return shortenText(product.name, 60 - suffix.length) + suffix
+}
+
+function publicImageUrl(value) {
+  if (!value) return ''
+  try {
+    const url = new URL(String(value), ORIGIN)
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : ''
+  } catch {
+    return ''
+  }
+}
+
+function productLink(product) {
+  return '/product/' + encodeURIComponent(String(product.id))
+}
+
+function productImageHtml(product) {
+  const image = publicImageUrl(product.imageUrl)
+  return image ? '<img src="' + htmlEscape(image) + '" alt="' + htmlEscape(product.name) + '" width="240" height="240" loading="lazy" decoding="async" style="object-fit:contain;max-width:100%;height:auto" />' : ''
+}
+
+function productPriceHtml(product) {
+  const price = Number(product.price)
+  return product.price != null && Number.isFinite(price) && price >= 0
+    ? '<p>' + (product.optionGroups?.length ? 'From ' : '') + '$' + price.toFixed(2) + (product.inventoryQuantity === 0 ? ' · Sold out' : '') + '</p>'
+    : ''
+}
+
+// A visible, lightweight initial storefront, identical for all visitors.
+// React replaces this markup when createRoot mounts; no crawler-only content.
+function initialStorefront(route, products, product, title, description) {
+  const category = CATEGORY_LINKS.find(([href]) => href === route)
+  const nav = '<nav aria-label="Shop categories"><a href="/">Home</a> · <a href="/shop">Shop</a> · ' + CATEGORY_LINKS.map(([href, , label]) => '<a href="' + href + '">' + htmlEscape(label) + '</a>').join(' · ') + '</nav>'
+  const wrap = (body) => '<main class="mx-auto max-w-6xl px-4 py-8" aria-label="Inkcredible Pens">' + nav + body + '<footer><p><a href="/contact">Contact</a> · <a href="/shipping-returns">Shipping &amp; returns</a></p></footer></main>'
+  if (product) {
+    return wrap('<article><h1>' + htmlEscape(product.name) + '</h1>' + productImageHtml(product) + '<p>' + htmlEscape(product.category) + '</p><p>' + htmlEscape(product.tagline) + '</p>' + productPriceHtml(product) + '<p>' + htmlEscape(product.description) + '</p><p>Loading shopping options…</p></article>')
+  }
+  if (route.startsWith('/product/')) return wrap('<h1>Product not found</h1><p>This product is no longer available. <a href="/shop">Browse the shop</a>.</p>')
+  const headline = route === '/' ? 'Sarcastic pens. Stickers that slap. Freshies & canvas with attitude.' : route === '/shop' ? 'Shop handmade pens, stickers and custom gifts' : category ? category[2] : title.split(' | ')[0]
+  let body = '<h1>' + htmlEscape(headline) + '</h1><p>' + htmlEscape(description) + '</p>'
+  if (route === '/' || route === '/shop') {
+    body += '<img src="/inkcredible-main-logo.jpg" alt="Inkcredible Pens logo" width="240" height="120" style="object-fit:contain;max-width:100%;height:auto" /><section><h2>Shop by category</h2>' + CATEGORY_LINKS.map(([href, , label, blurb]) => '<h3><a href="' + href + '">' + htmlEscape(label) + '</a></h3><p>' + htmlEscape(blurb) + '</p>').join('') + '</section>'
+  }
+  if (route === '/' || category) {
+    const available = publicProducts(products).filter(p => (!category || p.category === category[1]) && p.imageUrl)
+    const selected = (category ? available : CATEGORY_LINKS.flatMap(([,name]) => available.filter(p => p.category === name).slice(0, 2))).slice(0, 12)
+    if (selected.length) body += '<section><h2>' + (category ? 'Browse products' : 'Explore the catalog') + '</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px">' + selected.map(p => '<article><a href="' + htmlEscape(productLink(p)) + '">' + productImageHtml(p) + '<h3>' + htmlEscape(p.name) + '</h3></a>' + productPriceHtml(p) + '<p>' + htmlEscape(p.tagline) + '</p></article>').join('') + '</div></section>'
+  }
+  if (route === '/custom') body += '<section><h2>Custom projects</h2><ul>' + [...CUSTOM_META].filter(([slug]) => slug !== 'vehicle-decals').map(([slug, [label]]) => '<li><a href="/custom/' + slug + '">' + htmlEscape(label.split(' | ')[0]) + '</a></li>').join('') + '</ul></section>'
+  return wrap(body)
+}
+
+function withStorefront(index, metadata, body) {
+  // Function replacements preserve literal dollar signs in catalog data.
+  return index.replace(META_PATTERN, () => metaBlock(metadata))
+    .replace(/<div id="root"><\/div>/, () => '<div id="root">' + body + '</div>')
+}
+
 export function renderSeoDocument(pathname, products = readProducts()) {
   const index = readFileSync(INDEX_FILE, 'utf8')
   const route = cleanPathname(pathname)
-  const productId = route.startsWith('/product/') ? decodeURIComponent(route.slice('/product/'.length)) : null
+  let productId = null
+  if (route.startsWith('/product/')) {
+    try { productId = decodeURIComponent(route.slice('/product/'.length)) } catch { productId = '' }
+  }
   const product = productId ? publicProducts(products).find((item) => String(item.id) === productId) : null
 
   if (product) {
-    const title = `${product.name} | Inkcredible`
+    const title = productTitle(product)
     const description = product.description || product.tagline || `Shop ${product.name} from Inkcredible.`
     const canonicalPath = `/product/${encodeURIComponent(product.id)}`
     const image = absoluteUrl(product.imageUrl)
@@ -175,21 +257,22 @@ export function renderSeoDocument(pathname, products = readProducts()) {
         availability,
       },
     }
-    return index.replace(META_PATTERN, metaBlock({ title, description, pathname: canonicalPath, image, shareImage: shareImageUrl(product.imageUrl), type: 'product', structuredData }))
+    return withStorefront(index, { title, description: shortenText(description, 160), pathname: canonicalPath, image, shareImage: shareImageUrl(product.imageUrl), type: 'product', structuredData }, initialStorefront(route, products, product, title, description))
   }
 
-  if (productId) {
-    return index.replace(META_PATTERN, metaBlock({
+  if (productId !== null) {
+    return withStorefront(index, {
       title: 'Product not found | Inkcredible',
       description: 'This Inkcredible product is no longer available.',
       pathname: route,
       noindex: true,
-    }))
+    }, initialStorefront(route, products, null, 'Product not found', 'This product is no longer available.'))
   }
 
   const customSlug = route.startsWith('/custom/') ? route.slice('/custom/'.length) : null
-  const details = (customSlug && CUSTOM_META.get(customSlug)) || PAGE_META.get(route) || PAGE_META.get('/')
-  return index.replace(META_PATTERN, metaBlock({ title: details[0], description: details[1], pathname: route }))
+  const knownDetails = (customSlug && CUSTOM_META.get(customSlug)) || PAGE_META.get(route)
+  const details = knownDetails || ['Page not found | Inkcredible', 'Browse the Inkcredible Pens shop to find what you are looking for.']
+  return withStorefront(index, { title: details[0], description: details[1], pathname: route, noindex: !knownDetails }, initialStorefront(route, products, null, details[0], details[1]))
 }
 
 export function sitemapXml(products = readProducts()) {
