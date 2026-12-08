@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
-import {validateDraft,prepareDraftImage,localAiConfig,draftRequest} from '../server/listing-draft.mjs'
+import {validateDraft,prepareDraftImage,geminiConfig,draftRequest,parseGeminiDraft} from '../server/listing-draft.mjs'
 const good={name:'Cat pen',category:'Pens',tagline:'Cat design',description:'A pen with a cat design.',price:999}
 assert.deepEqual(validateDraft(good),{name:good.name,category:good.category,tagline:good.tagline,description:good.description})
 assert.throws(()=>validateDraft({...good,category:'Anything'}))
@@ -15,12 +15,14 @@ assert.equal(meta.width,1024)
 assert.equal(meta.height,512)
 console.log('Listing draft validation and photo bounds passed')
 
-assert.equal(localAiConfig({}),null)
-assert.equal(localAiConfig({INKCREDIBLE_OLLAMA_URL:'https://ollama.com'}),null)
-assert.equal(localAiConfig({INKCREDIBLE_OLLAMA_URL:'http://192.168.1.50:11434',INKCREDIBLE_AI_MODEL:'qwen3-vl:235b-cloud'}),null)
-assert.equal(localAiConfig({INKCREDIBLE_OLLAMA_URL:'http://192.168.1.50:11434'}).url,'http://192.168.1.50:11434/api/chat')
-const request=draftRequest(localAiConfig({INKCREDIBLE_OLLAMA_URL:'http://localhost:11434'}),prepared,'cat')
-assert.equal(request.model,'qwen3-vl:4b')
-assert.equal(request.stream,false)
-assert.equal(request.messages[1].images[0],prepared.toString('base64'))
-console.log('Local-only provider checks passed')
+assert.equal(geminiConfig({}),null)
+assert.equal(geminiConfig({INKCREDIBLE_GEMINI_API_KEY:'test'}),null)
+const config=geminiConfig({INKCREDIBLE_GEMINI_API_KEY:'test',INKCREDIBLE_GEMINI_FREE_TIER_CONFIRMED:'1'})
+assert.equal(config.url,'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent')
+const request=draftRequest(prepared,'cat')
+assert.equal(request.contents[0].parts[1].inlineData.data,prepared.toString('base64'))
+assert.equal(request.generationConfig.responseMimeType,'application/json')
+assert.equal(request.tools,undefined)
+assert.deepEqual(parseGeminiDraft({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify(good)}]}}]}),validateDraft(good))
+assert.throws(()=>parseGeminiDraft({candidates:[{finishReason:'MAX_TOKENS'}]}))
+console.log('Gemini configuration, request and draft parsing passed')
