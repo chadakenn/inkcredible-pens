@@ -21,6 +21,7 @@ import { markQuotePaid, mountQuotes, quoteShippingCents } from './quotes.mjs'
 import { assertAdminPinSafeToBoot, mountAdminAuth } from './adminAuth.mjs'
 import { activityMiddleware, mountActivity } from './activity.mjs'
 import { mountStoreSettings } from './store-settings.mjs'
+import { mountSpecials } from './specials.mjs'
 import { mountSeo } from './seo.mjs'
 import { priceCart } from './pricing.mjs'
 import {
@@ -175,6 +176,17 @@ app.use(activityMiddleware)
 mountAdminAuth(app)
 mountActivity(app)
 mountStoreSettings(app)
+mountSpecials(app)
+app.post('/api/cart/price', (req,res) => {
+  res.set('Cache-Control','no-store')
+  try {
+    const items = req.body?.items
+    assertCartWithinLimits(items)
+    if (items.some(item => item?.config?.estimateOnly === true)) throw new Error('quote_required')
+    const { subtotalCents, shippingCents, totalCents, discountCents, applied } = priceCart(items, req.body?.fulfillment === 'pickup')
+    return res.json({subtotalCents,shippingCents,totalCents,discountCents,applied})
+  } catch (err) { return res.status(400).json({error:err.code || err.message || 'pricing_failed'}) }
+})
 mountUploads(app)
 mountCustomerFiles(app)
 mountOrders(app)
@@ -541,6 +553,7 @@ app.post('/api/create-checkout-session', checkoutCreateLimiter, async (req, res)
     return res.status(400).json({ error: code, message: err instanceof Error ? err.message : code })
   }
 
+  if (req.body?.expectedTotalCents != null && req.body.expectedTotalCents !== priced.totalCents) return res.status(409).json({error:'pricing_changed'})
   const localPickup = fulfillment === 'pickup'
   const customer = {
     email: String(email),

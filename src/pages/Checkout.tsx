@@ -12,6 +12,8 @@ import {
 import { useOrders } from '../store/orders'
 import ProductArt from '../components/ProductArt'
 import LogoMark from '../components/LogoMark'
+import { useCartPrice } from '../lib/specials'
+import SpecialProgress from '../components/SpecialProgress'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { trackBeginCheckout, trackPurchase } from '../lib/analytics'
 
@@ -171,11 +173,12 @@ export default function Checkout() {
   const quoteOnly = hasQuoteItems && regularItems.length === 0
   const mixedQuoteCart = hasQuoteItems && regularItems.length > 0
   const quoteEstimate = quoteItems.reduce((sum, { product, qty }) => sum + product.price * qty, 0)
-  const regularSubtotal = regularItems.reduce((sum, { product, qty }) => sum + product.price * qty, 0)
+  const {price: livePrice, loading: pricingLoading, error: pricingError} = useCartPrice(regularItems, fulfillment)
+  const regularSubtotal = livePrice ? livePrice.subtotalCents / 100 : regularItems.reduce((sum, { product, qty }) => sum + product.price * qty, 0)
   const stickerSubtotal = regularItems
     .filter(({ product }) => product.category.toLowerCase() === 'stickers' || product.custom?.type === 'logo')
     .reduce((sum, { product, qty }) => sum + product.price * qty, 0)
-  const shippingEstimate = fulfillment === 'pickup' ? 0 : regularItems.length ? shippingDollarsForCart(regularItems) : 0
+  const shippingEstimate = livePrice ? livePrice.shippingCents / 100 : fulfillment === 'pickup' ? 0 : regularItems.length ? shippingDollarsForCart(regularItems) : 0
   const freeShip = stickerSubtotal > 0 && isFreeStickerShipping(stickerSubtotal)
   const grandTotal = regularSubtotal + shippingEstimate
 
@@ -356,6 +359,7 @@ export default function Checkout() {
 
   const onPayWithStripe = async () => {
     setPayError(null)
+    if (!livePrice) { setPayError('Wait for the current cart price to be verified.'); return }
     if (fulfillment === 'pickup' && !pickupTermsAccepted) {
       setPayError('Please confirm the local pickup policy before continuing.')
       return
@@ -403,6 +407,7 @@ export default function Checkout() {
           phone: phone.trim(),
           fulfillment,
           returnOrigin: window.location.origin,
+          expectedTotalCents: livePrice.totalCents,
           items: items.map(({ product, qty }) => ({
             productId: product.id,
             quantity: qty,
@@ -422,7 +427,7 @@ export default function Checkout() {
         return
       }
       if (!res.ok || !data.url) {
-        setPayError(data.error || `Checkout failed (${res.status})`)
+        setPayError(data.error === 'pricing_changed' ? 'The cart price changed. Review the updated total and try again.' : data.error || `Checkout failed (${res.status})`)
         return
       }
       trackBeginCheckout(regularItems, regularSubtotal)
@@ -649,7 +654,7 @@ export default function Checkout() {
             {hasQuoteItems ? <button type="button" onClick={onSubmitQuote} disabled={paying} className="btn-primary min-h-11 w-full sm:w-auto disabled:opacity-60">{paying ? <><Loader2 className="h-4 w-4 animate-spin" /> Submitting…</> : <>Submit quote request · no charge</>}</button> : <button
               type="button"
               onClick={onPayWithStripe}
-              disabled={paying}
+              disabled={paying || !livePrice}
               className="btn-primary min-h-11 w-full sm:w-auto disabled:opacity-60"
             >
               {paying ? (
@@ -657,7 +662,7 @@ export default function Checkout() {
                   <Loader2 className="h-4 w-4 animate-spin" /> Redirecting…
                 </>
               ) : (
-                <>Pay with Stripe · ${grandTotal.toFixed(2)}</>
+                <>{pricingLoading ? 'Checking price…' : pricingError ? 'Price unavailable' : 'Pay with Stripe · $' + grandTotal.toFixed(2)}</>
               )}
             </button>}
             {IS_DEV && !hasQuoteItems && (
@@ -761,7 +766,10 @@ export default function Checkout() {
 
         <div className="mt-5 space-y-2 border-t border-line pt-4 text-sm">
           {hasQuoteItems && <div className="flex items-center justify-between"><span className="text-mute">Custom quote estimate</span><span className="font-bold text-lavender">~${quoteEstimate.toFixed(2)}</span></div>}
-          {regularItems.length > 0 && <div className="flex items-center justify-between"><span className="text-mute">Regular products</span><span className="font-bold">${regularSubtotal.toFixed(2)}</span></div>}
+          {livePrice && <SpecialProgress applied={livePrice.applied}/>}
+          {livePrice && livePrice.discountCents > 0 && <p className="text-lime font-bold">Bundle savings: −${(livePrice.discountCents/100).toFixed(2)}</p>}
+          {pricingError && <p role="alert" className="text-pink">Could not verify the current price. Please refresh or try again shortly.</p>}
+          {regularItems.length > 0 && <div className="flex items-center justify-between"><span className="text-mute">Regular products (after specials)</span><span className="font-bold">${regularSubtotal.toFixed(2)}</span></div>}
           {regularItems.length > 0 && <div className="flex items-center justify-between gap-3">
             <span className="text-mute">{fulfillment === 'pickup' ? 'Local pickup' : 'Shipping'}</span>
             <span className="text-right font-bold text-cream">

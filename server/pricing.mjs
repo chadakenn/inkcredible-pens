@@ -5,6 +5,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { applySpecials } from './specials-pricing.mjs'
+import { activeSpecials } from './specials.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const CATALOG_FILE = path.resolve(__dirname, '../data/catalog/products.json')
@@ -484,6 +486,7 @@ export function priceCartLine(raw) {
   return {
     productId,
     catalogId,
+    category: product.category,
     name: String(product.name || 'Item'),
     description: [
       scent ? `Scent: ${scent}` : '',
@@ -503,14 +506,17 @@ export function priceCart(items, localPickup = false) {
   if (!Array.isArray(items) || items.length === 0) {
     throw Object.assign(new Error('empty_cart'), { code: 'empty_cart' })
   }
-  const lines = items.map((item) => priceCartLine(item))
+  const regularLines = items.map((item) => priceCartLine(item))
+  const { lines, applied, discountCents } = applySpecials(regularLines, activeSpecials())
   const subtotalCents = lines.reduce(
     (sum, line) => sum + line.unitAmountCents * line.quantity,
     0,
   )
-  const shippingCents = localPickup ? 0 : shippingCentsForLines(lines)
+  const shippingCents = localPickup ? 0 : shippingCentsForLines(regularLines)
   return {
     lines,
+    applied,
+    discountCents,
     subtotalCents,
     shippingCents,
     totalCents: subtotalCents + shippingCents,

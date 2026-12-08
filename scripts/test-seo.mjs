@@ -52,7 +52,32 @@ assert.doesNotMatch(sitemap, /hidden-product/)
 assert.doesNotMatch(sitemap, /\/admin/)
 assert.match(sitemap, /\/shipping-returns/)
 
-console.log('SEO metadata and sitemap tests passed')
+// Raw HTML must contain visible storefront content before React runs.
+const body = document => document.split('<div id="root">')[1]
+const homeBody = body(renderSeoDocument('/', products))
+assert.match(homeBody, /<h1>[^<]+<\/h1>/)
+assert.match(homeBody, /<a href="\/stickers">/)
+assert.match(homeBody, /<img[^>]+alt="Inkcredible Pens logo"/)
+assert.doesNotMatch(homeBody, /hidden-product/)
+const sticker = { ...products[0], id: 'sticker-one', category: 'Stickers', name: 'Funny sticker $& <script>', description: 'Real sticker description ' + 'long text '.repeat(30) }
+const detail = renderSeoDocument('/product/sticker-one', [sticker])
+assert.match(body(detail), /<h1>Funny sticker \$&amp; &lt;script&gt;<\/h1>/)
+assert.match(body(detail), /<img[^>]+alt="Funny sticker \$&amp; &lt;script&gt;"/)
+assert.match(body(detail), /Real sticker description/)
+assert.match(body(detail), /\$6\.00/)
+assert.doesNotMatch(body(detail), /<script>/)
+const metaDescription = detail.match(/<meta name="description" content="([^"]*)"/)[1]
+assert.ok(Array.from(metaDescription).length <= 160)
+const longTitle = renderSeoDocument('/product/sticker-one', [{ ...sticker, name: 'Very long product name '.repeat(8) }]).match(/<title>([^<]+)<\/title>/)[1]
+assert.ok(Array.from(longTitle).length <= 60)
+const stickers = body(renderSeoDocument('/stickers', [sticker, ...products]))
+assert.match(stickers, /href="\/product\/sticker-one"/)
+assert.doesNotMatch(stickers, /test%20%26%20pen|hidden-product/)
+assert.match(renderSeoDocument('/product/%ZZ', products), /name="robots" content="noindex"/)
+assert.match(renderSeoDocument('/custom/does-not-exist', products), /name="robots" content="noindex"/)
+const unsafeImage = body(renderSeoDocument('/product/sticker-one', [{ ...sticker, imageUrl: 'javascript:alert(1)' }]))
+assert.doesNotMatch(unsafeImage, /<img[^>]+javascript:/)
+console.log('SEO metadata, crawlable storefront and sitemap tests passed')
 
 const merchantFeed = merchantFeedXml(products)
 assert.match(merchantFeed, /xmlns:g="http:\/\/base\.google\.com\/ns\/1\.0"/)
