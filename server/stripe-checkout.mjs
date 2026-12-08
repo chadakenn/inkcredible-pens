@@ -23,6 +23,7 @@ import { activityMiddleware, mountActivity } from './activity.mjs'
 import { mountStoreSettings } from './store-settings.mjs'
 import { mountSeo } from './seo.mjs'
 import { priceCart } from './pricing.mjs'
+import { stripeCartLineItems, matchesExpectedTotal } from './checkout-pricing.mjs'
 import {
   attachStripeSession,
   cleanupAbandonedCheckouts,
@@ -404,6 +405,7 @@ function fulfillCheckoutSession(session) {
     throw new Error('pending_checkout_missing')
   }
 
+  if(pending.discountCents>0 && (session.currency!=='usd'||session.amount_total!==pending.totalCents))throw new Error('discounted_payment_total_mismatch')
   const lines = Array.isArray(pending.lines) ? pending.lines : []
   const items = Array.isArray(pending.orderItems) && pending.orderItems.length
     ? pending.orderItems
@@ -552,7 +554,7 @@ app.post('/api/create-checkout-session', checkoutCreateLimiter, async (req, res)
     return res.status(400).json({ error: code, message: err instanceof Error ? err.message : code })
   }
 
-  if(req.body?.expectedTotalCents!==undefined&&req.body.expectedTotalCents!==priced.totalCents)
+  if(!matchesExpectedTotal(req.body?.expectedTotalCents,priced))
     return res.status(409).json({error:'Cart pricing changed. Review the updated total before paying.'})
   const localPickup = fulfillment === 'pickup'
   const customer = {
@@ -582,22 +584,7 @@ app.post('/api/create-checkout-session', checkoutCreateLimiter, async (req, res)
   try {
     const stripe = new Stripe(secret)
 
-    const line_items = priced.lines.map((line) => ({
-      quantity: line.quantity,
-      price_data: {
-        currency: 'usd',
-        unit_amount: line.unitAmountCents,
-        product_data: {
-          name: line.description
-            ? `${line.name} (${line.description})`
-            : line.name,
-          metadata: {
-            productId: String(line.productId || ''),
-            checkoutId,
-          },
-        },
-      },
-    }))
+    const line_items = stripeCartLineItems(priced,checkoutId)
 
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',

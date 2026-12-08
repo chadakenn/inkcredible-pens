@@ -505,6 +505,14 @@ export function priceCartLine(raw) {
 export function priceCart(items, localPickup = false, rules = readSettings().bundles) {
   if(!Array.isArray(items)||!items.length)throw Object.assign(new Error('empty_cart'),{code:'empty_cart'})
   const original=items.map(priceCartLine)
+  const requestedByCatalog=new Map()
+  for(const line of original){
+    if(!line.catalogId)continue
+    const qty=(requestedByCatalog.get(line.catalogId)||0)+line.quantity
+    requestedByCatalog.set(line.catalogId,qty)
+    const product=catalogProductById(line.catalogId)
+    if(Number.isInteger(product?.inventoryQuantity)&&qty>product.inventoryQuantity)throw Object.assign(new Error('insufficient_inventory'),{code:'insufficient_inventory'})
+  }
   // Existing free-shipping eligibility is based on regular pre-discount merchandise.
   const originalSubtotalCents=original.reduce((sum,line)=>sum+line.unitAmountCents*line.quantity,0)
   const shippingCents=localPickup?0:shippingCentsForLines(original)
