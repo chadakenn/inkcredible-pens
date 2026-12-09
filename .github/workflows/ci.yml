@@ -24,6 +24,7 @@ jobs:
       - run: node scripts/test-mobile-notifications.mjs
       - run: node scripts/test-shipment-email-status.mjs
       - run: node scripts/test-android-updates.mjs
+      - run: test -x scripts/auto-update.sh
       - run: bash -n scripts/auto-update.sh
       - run: python3 scripts/test-mobile-release-publisher.py
       - run: npm run test:admin-auth
