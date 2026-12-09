@@ -13,3 +13,7 @@ This draft introduces a test-only adapter with mocked tests for shipment rates a
 References: https://support.goshippo.com/hc/en-us/articles/360026412791-Managing-Your-API-Tokens-in-Shippo
 https://support.goshippo.com/hc/en-us/articles/4404415886491-Get-started-with-the-Shippo-API
 https://goshippo.com/pricing/api
+
+### Authenticated sandbox HTTP API
+
+Disabled by default. Set `INKCREDIBLE_SHIPPO_SANDBOX_ENABLED=1` and provide `INKCREDIBLE_SHIPPO_TEST_TOKEN` in the server service environment only. Do not commit either credential or real customer data. `GET /api/admin/shippo-sandbox` reports availability. POST `/quote` with `{parcel:{length,width,height,weight}}` (inches/ounces), then POST `/label` with the returned `quoteId` and selected `rateId`. Quotes expire after ten minutes, are scoped to the signed-in admin, and are consumed before the label request. Sandbox addresses only; no order writes, customer messages or real postage. Restart clears outstanding quotes. This is not a production purchase ledger.

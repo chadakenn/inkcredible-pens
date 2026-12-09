@@ -46,7 +46,7 @@ try{
   }
   const settings='/api/admin/store-settings'
   const rule={category:'Stickers',enabled:true,quantity:6,priceCents:1500}
-  for(const endpoint of ['/api/admin/session','/api/orders','/api/admin/app-update','/api/admin/listing-draft','/api/admin/mobile-notifications'])await request('GET',endpoint,undefined,false,401)
+  for(const endpoint of ['/api/admin/session','/api/orders','/api/admin/app-update','/api/admin/listing-draft','/api/admin/mobile-notifications','/api/admin/shippo-sandbox'])await request('GET',endpoint,undefined,false,401)
   await request('PATCH',settings,{bundles:[rule]},false,401)
   await request('POST','/api/admin/setup',{pin,username:'fixture',displayName:'Fixture Manager',password},false,201)
   token=(await request('POST','/api/admin/login',{username:'fixture',password})).token
@@ -54,6 +54,11 @@ try{
   assert.equal((await request('GET','/api/admin/listing-draft',undefined,true)).enabled,false)
   assert.equal((await request('GET','/api/admin/mobile-notifications',undefined,true)).enabled,false)
   await request('POST','/api/admin/mobile-notifications',{},true,503)
+  assert.deepEqual(await request('GET','/api/admin/shippo-sandbox',undefined,true),{enabled:false,test:true})
+  for(const action of ['quote','label']){
+    await request('POST','/api/admin/shippo-sandbox/'+action,{},false,401)
+    await request('POST','/api/admin/shippo-sandbox/'+action,{},true,503)
+  }
   assert.equal((await request('GET','/api/admin/app-update',undefined,true)).sha256,sha)
   const download='/api/admin/app-update/5/'+sha
   assert.equal((await fetch(base+download)).status,401)
