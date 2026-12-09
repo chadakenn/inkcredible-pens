@@ -14,6 +14,7 @@ import {
   writeJsonAtomic,
 } from './security.mjs'
 import { archivePaidOrderArtwork } from './customer-files.mjs'
+import { readShipmentEmailState, withShipmentEmailStatus } from './shipment-email-status.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 export const ORDERS_DIR = path.resolve(__dirname, '../data/orders')
@@ -236,7 +237,8 @@ export function applyOrderArchive(order, archivedAt) {
 export function mountOrders(app) {
   app.get('/api/orders', requireAdmin, (_req, res) => {
     try {
-      const orders = newestFirst(readOrders())
+      const state = readShipmentEmailState()
+      const orders = newestFirst(readOrders()).map(order => withShipmentEmailStatus(order, state))
       return res.json({ orders })
     } catch (err) {
       return handleCorrupt(res, err)
@@ -376,7 +378,7 @@ export function mountOrders(app) {
         .then((m) => m.maybeWatchAfterTrackingSave(saved))
         .catch((err) => console.warn('[orders] tracking watch hook failed', err))
     }
-    return res.json({ order: saved })
+    return res.json({ order: withShipmentEmailStatus(saved, readShipmentEmailState()) })
   })
 
   app.delete('/api/orders/:id', requireAdmin, (req, res) => {

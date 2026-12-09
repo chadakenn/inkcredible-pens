@@ -22,6 +22,7 @@ jobs:
       - run: npm run test:shipping
       - run: node scripts/test-listing-draft.mjs
       - run: node scripts/test-mobile-notifications.mjs
+      - run: node scripts/test-shipment-email-status.mjs
       - run: node scripts/test-android-updates.mjs
       - run: npm run test:admin-auth
       - run: npm run test:catalog-management
