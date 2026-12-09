@@ -27,6 +27,14 @@ cd "$APP_ROOT"
 install -d -o "$APP_USER" -g "$APP_GROUP" -m 0750 "$NPM_CACHE"
 install -d -o root -g root -m 0755 "$STATE_DIR"
 
+# The website timer also checks the independent signed Android release feed.
+# Its failure must not interrupt a healthy website; the next timer retries.
+publish_mobile_release() {
+  if ! python3 "$APP_ROOT/scripts/publish-mobile-release.py"; then
+    echo "[auto-update] WARNING: Android release publication failed; retaining previous release"
+  fi
+}
+
 echo "[auto-update] checking origin/$BRANCH"
 git fetch --quiet origin "$BRANCH"
 
@@ -35,6 +43,7 @@ TARGET_SHA="$(git rev-parse "origin/$BRANCH")"
 DEPLOYED_SHA="$(cat "$DEPLOYED_FILE" 2>/dev/null || true)"
 if [[ "$CURRENT_SHA" == "$TARGET_SHA" && "$DEPLOYED_SHA" == "$TARGET_SHA" ]]; then
   echo "[auto-update] already current at ${CURRENT_SHA:0:8}"
+  publish_mobile_release
   exit 0
 fi
 
@@ -113,3 +122,6 @@ if command -v caddy >/dev/null 2>&1 && systemctl is-active --quiet caddy.service
 fi
 
 echo "[auto-update] deployed ${TARGET_SHA:0:8} successfully"
+
+# No separate timer, port, credential or website restart per APK release.
+publish_mobile_release
