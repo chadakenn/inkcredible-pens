@@ -53,6 +53,7 @@ import { groupScents } from '../data/scentCategories'
 import LogoMark from '../components/LogoMark'
 import OrdersPanel from '../components/admin/OrdersPanel'
 import ManagerDashboard from '../components/admin/ManagerDashboard'
+import SpecialsPanel from '../components/admin/SpecialsPanel'
 import QuotesPanel from '../components/admin/QuotesPanel'
 import FilesPanel from '../components/admin/FilesPanel'
 import ActivityPanel from '../components/admin/ActivityPanel'
@@ -166,7 +167,7 @@ function CanvasPriceEditor({
   )
 }
 
-type AdminTab = 'dashboard' | 'products' | 'scents' | 'orders' | 'quotes' | 'files' | 'activity'
+type AdminTab = 'specials' | 'dashboard' | 'products' | 'scents' | 'orders' | 'quotes' | 'files' | 'activity'
 
 interface ProductEditForm {
   id: string
@@ -195,13 +196,14 @@ const TABS: { id: AdminTab; label: string; icon: typeof Package }[] = [
   { id: 'quotes', label: 'Quotes', icon: FileText },
   { id: 'files', label: 'Files', icon: FolderOpen },
   { id: 'products', label: 'Products', icon: Package },
+  { id: 'specials', label: 'Specials', icon: Star },
   { id: 'scents', label: 'Scents', icon: Droplets },
   { id: 'orders', label: 'Orders', icon: ClipboardList },
   { id: 'activity', label: 'Activity', icon: Activity },
 ]
 
 function parseTab(raw: string | null): AdminTab {
-  if (raw === 'dashboard' || raw === 'quotes' || raw === 'files' || raw === 'scents' || raw === 'orders' || raw === 'products' || raw === 'activity') return raw
+  if (raw === 'specials' || raw === 'dashboard' || raw === 'quotes' || raw === 'files' || raw === 'scents' || raw === 'orders' || raw === 'products' || raw === 'activity') return raw
   return 'dashboard'
 }
 
@@ -736,6 +738,7 @@ export default function Admin() {
       </div>
 
       {!showAccounts && tab === 'dashboard' && <ManagerDashboard onOpenOrders={() => setTab('orders')} onOpenOrder={openOrder} onNavigate={setTab} />}
+      {!showAccounts && tab === 'specials' && <SpecialsPanel />}
       {!showAccounts && tab === 'quotes' && <QuotesPanel />}
       {!showAccounts && tab === 'files' && <FilesPanel />}
       {!showAccounts && tab === 'activity' && <ActivityPanel />}

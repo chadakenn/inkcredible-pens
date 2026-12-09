@@ -4,6 +4,7 @@ import { CheckCircle2, Copy, Check, Lock, ShoppingBag, Loader2 } from 'lucide-re
 import { sanitizeCustomMeta, customPreviewSrc } from '../lib/uploadCustomArtwork'
 import { formatCustomCartMeta } from '../lib/customCartMeta'
 import { useCart } from '../store/cart'
+import { useCartPricing } from '../hooks/useCartPricing'
 import {
   FREE_SHIPPING_THRESHOLD,
   shippingDollarsForCart,
@@ -171,12 +172,15 @@ export default function Checkout() {
   const quoteOnly = hasQuoteItems && regularItems.length === 0
   const mixedQuoteCart = hasQuoteItems && regularItems.length > 0
   const quoteEstimate = quoteItems.reduce((sum, { product, qty }) => sum + product.price * qty, 0)
-  const regularSubtotal = regularItems.reduce((sum, { product, qty }) => sum + product.price * qty, 0)
+  const pricing=useCartPricing(items,fulfillment)
+  const originalSubtotal=pricing.data?pricing.data.originalSubtotalCents/100:regularItems.reduce((sum,{product,qty})=>sum+product.price*qty,0)
+  const discount=(pricing.data?.discountCents??0)/100
+  const regularSubtotal=originalSubtotal-discount
   const stickerSubtotal = regularItems
     .filter(({ product }) => product.category.toLowerCase() === 'stickers' || product.custom?.type === 'logo')
     .reduce((sum, { product, qty }) => sum + product.price * qty, 0)
-  const shippingEstimate = fulfillment === 'pickup' ? 0 : regularItems.length ? shippingDollarsForCart(regularItems) : 0
-  const freeShip = stickerSubtotal > 0 && isFreeStickerShipping(stickerSubtotal)
+  const shippingEstimate = pricing.data ? pricing.data.shippingCents/100 : fulfillment === 'pickup' ? 0 : regularItems.length ? shippingDollarsForCart(regularItems) : 0
+  const freeShip = shippingEstimate===0 && stickerSubtotal > 0 && isFreeStickerShipping(stickerSubtotal)
   const grandTotal = regularSubtotal + shippingEstimate
 
   const successFlag = searchParams.get('success') === '1'
@@ -356,6 +360,7 @@ export default function Checkout() {
 
   const onPayWithStripe = async () => {
     setPayError(null)
+    if(!pricing.data){setPayError('Verify current cart pricing before paying.');return}
     if (fulfillment === 'pickup' && !pickupTermsAccepted) {
       setPayError('Please confirm the local pickup policy before continuing.')
       return
@@ -403,6 +408,7 @@ export default function Checkout() {
           phone: phone.trim(),
           fulfillment,
           returnOrigin: window.location.origin,
+          expectedTotalCents: pricing.data.totalCents,
           items: items.map(({ product, qty }) => ({
             productId: product.id,
             quantity: qty,
@@ -421,6 +427,7 @@ export default function Checkout() {
         )
         return
       }
+      if(res.status===409)pricing.refresh()
       if (!res.ok || !data.url) {
         setPayError(data.error || `Checkout failed (${res.status})`)
         return
@@ -649,7 +656,7 @@ export default function Checkout() {
             {hasQuoteItems ? <button type="button" onClick={onSubmitQuote} disabled={paying} className="btn-primary min-h-11 w-full sm:w-auto disabled:opacity-60">{paying ? <><Loader2 className="h-4 w-4 animate-spin" /> Submitting…</> : <>Submit quote request · no charge</>}</button> : <button
               type="button"
               onClick={onPayWithStripe}
-              disabled={paying}
+              disabled={paying||!pricing.data}
               className="btn-primary min-h-11 w-full sm:w-auto disabled:opacity-60"
             >
               {paying ? (
@@ -657,7 +664,7 @@ export default function Checkout() {
                   <Loader2 className="h-4 w-4 animate-spin" /> Redirecting…
                 </>
               ) : (
-                <>Pay with Stripe · ${grandTotal.toFixed(2)}</>
+                <>Pay with Stripe · {pricing.data?'$'+grandTotal.toFixed(2):'checking price…'}</>
               )}
             </button>}
             {IS_DEV && !hasQuoteItems && (
@@ -761,7 +768,9 @@ export default function Checkout() {
 
         <div className="mt-5 space-y-2 border-t border-line pt-4 text-sm">
           {hasQuoteItems && <div className="flex items-center justify-between"><span className="text-mute">Custom quote estimate</span><span className="font-bold text-lavender">~${quoteEstimate.toFixed(2)}</span></div>}
-          {regularItems.length > 0 && <div className="flex items-center justify-between"><span className="text-mute">Regular products</span><span className="font-bold">${regularSubtotal.toFixed(2)}</span></div>}
+          {regularItems.length > 0 && <div className="flex items-center justify-between"><span className="text-mute">Regular products</span><span className="font-bold">${originalSubtotal.toFixed(2)}</span></div>}
+          {discount>0&&<div className="flex items-center justify-between font-bold text-lime"><span>Bundle savings</span><span>−${discount.toFixed(2)}</span></div>}
+          {regularItems.length>0&&!pricing.data&&<p className="text-xs text-mute">{pricing.error??'Checking current prices and specials…'} {pricing.error&&<button type="button" onClick={pricing.refresh} className="text-cyan underline">Retry</button>}</p>}
           {regularItems.length > 0 && <div className="flex items-center justify-between gap-3">
             <span className="text-mute">{fulfillment === 'pickup' ? 'Local pickup' : 'Shipping'}</span>
             <span className="text-right font-bold text-cream">

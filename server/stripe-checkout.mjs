@@ -21,8 +21,12 @@ import { markQuotePaid, mountQuotes, quoteShippingCents } from './quotes.mjs'
 import { assertAdminPinSafeToBoot, mountAdminAuth } from './adminAuth.mjs'
 import { activityMiddleware, mountActivity } from './activity.mjs'
 import { mountStoreSettings } from './store-settings.mjs'
+import { mountListingDraft } from './listing-draft.mjs'
+import { mountMobileNotifications, startMobileNotifications } from './mobile-notifications.mjs'
+import { mountAndroidUpdates } from './android-updates.mjs'
 import { mountSeo } from './seo.mjs'
 import { priceCart } from './pricing.mjs'
+import { stripeCartLineItems, matchesExpectedTotal } from './checkout-pricing.mjs'
 import {
   attachStripeSession,
   cleanupAbandonedCheckouts,
@@ -175,6 +179,9 @@ app.use(activityMiddleware)
 mountAdminAuth(app)
 mountActivity(app)
 mountStoreSettings(app)
+mountListingDraft(app)
+mountMobileNotifications(app)
+mountAndroidUpdates(app)
 mountUploads(app)
 mountCustomerFiles(app)
 mountOrders(app)
@@ -404,6 +411,7 @@ function fulfillCheckoutSession(session) {
     throw new Error('pending_checkout_missing')
   }
 
+  if(pending.discountCents>0 && (session.currency!=='usd'||session.amount_total!==pending.totalCents))throw new Error('discounted_payment_total_mismatch')
   const lines = Array.isArray(pending.lines) ? pending.lines : []
   const items = Array.isArray(pending.orderItems) && pending.orderItems.length
     ? pending.orderItems
@@ -432,6 +440,7 @@ function fulfillCheckoutSession(session) {
     total,
     shippingCents: pending.shippingCents,
     subtotalCents: pending.subtotalCents,
+    discountCents: pending.discountCents,
     fulfillment: pending.fulfillment || pending.customer?.fulfillment || 'shipping',
     status: 'new',
     paid: true,
@@ -498,6 +507,16 @@ const checkoutCreateLimiter = createRateLimiter({
   name: 'create-checkout',
 })
 
+const cartPricingLimiter=createRateLimiter({windowMs:60000,max:120,name:'cart-pricing'})
+app.post('/api/cart/pricing',cartPricingLimiter,(req,res)=>{
+  try{
+    const items=req.body?.items
+    assertCartWithinLimits(items)
+    if(items.some(item=>item?.config?.estimateOnly===true))return res.status(400).json({error:'quote_required'})
+    const {lines:_,...totals}=priceCart(items,req.body?.fulfillment==='pickup')
+    res.json(totals)
+  }catch(err){res.status(400).json({error:err?.code||'pricing_failed'})}
+})
 app.post('/api/create-checkout-session', checkoutCreateLimiter, async (req, res) => {
   if (!secret) {
     return res.status(503).json({ error: 'missing_stripe_key' })
@@ -541,6 +560,8 @@ app.post('/api/create-checkout-session', checkoutCreateLimiter, async (req, res)
     return res.status(400).json({ error: code, message: err instanceof Error ? err.message : code })
   }
 
+  if(!matchesExpectedTotal(req.body?.expectedTotalCents,priced))
+    return res.status(409).json({error:'Cart pricing changed. Review the updated total before paying.'})
   const localPickup = fulfillment === 'pickup'
   const customer = {
     email: String(email),
@@ -559,6 +580,7 @@ app.post('/api/create-checkout-session', checkoutCreateLimiter, async (req, res)
     status: 'pending',
     customer,
     lines: priced.lines,
+    discountCents: priced.discountCents,
     subtotalCents: priced.subtotalCents,
     shippingCents: priced.shippingCents,
     totalCents: priced.totalCents,
@@ -568,22 +590,7 @@ app.post('/api/create-checkout-session', checkoutCreateLimiter, async (req, res)
   try {
     const stripe = new Stripe(secret)
 
-    const line_items = priced.lines.map((line) => ({
-      quantity: line.quantity,
-      price_data: {
-        currency: 'usd',
-        unit_amount: line.unitAmountCents,
-        product_data: {
-          name: line.description
-            ? `${line.name} (${line.description})`
-            : line.name,
-          metadata: {
-            productId: String(line.productId || ''),
-            checkoutId,
-          },
-        },
-      },
-    }))
+    const line_items = stripeCartLineItems(priced,checkoutId)
 
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
@@ -659,4 +666,5 @@ app.listen(PORT, BIND_HOST, () => {
   }
   startRetentionJobs({ cleanupCheckouts: cleanupAbandonedCheckouts })
   startTrackingPoll()
+  startMobileNotifications()
 })

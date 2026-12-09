@@ -2,6 +2,8 @@
  * Server-side pricing — mirrors client formulas in src/data/*.ts
  * Never trust client unit prices for Stripe line items.
  */
+import { applyBundles } from './bundle-specials.mjs'
+import { readSettings } from './store-settings.mjs'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -484,6 +486,7 @@ export function priceCartLine(raw) {
   return {
     productId,
     catalogId,
+    bundleCategory: product.category,
     name: String(product.name || 'Item'),
     description: [
       scent ? `Scent: ${scent}` : '',
@@ -499,20 +502,22 @@ export function priceCartLine(raw) {
 /**
  * Price a full cart. Returns priced lines + shipping + totals.
  */
-export function priceCart(items, localPickup = false) {
-  if (!Array.isArray(items) || items.length === 0) {
-    throw Object.assign(new Error('empty_cart'), { code: 'empty_cart' })
+export function priceCart(items, localPickup = false, rules = readSettings().bundles) {
+  if(!Array.isArray(items)||!items.length)throw Object.assign(new Error('empty_cart'),{code:'empty_cart'})
+  const original=items.map(priceCartLine)
+  const requestedByCatalog=new Map()
+  for(const line of original){
+    if(!line.catalogId)continue
+    const qty=(requestedByCatalog.get(line.catalogId)||0)+line.quantity
+    requestedByCatalog.set(line.catalogId,qty)
+    const product=catalogProductById(line.catalogId)
+    if(Number.isInteger(product?.inventoryQuantity)&&qty>product.inventoryQuantity)throw Object.assign(new Error('insufficient_inventory'),{code:'insufficient_inventory'})
   }
-  const lines = items.map((item) => priceCartLine(item))
-  const subtotalCents = lines.reduce(
-    (sum, line) => sum + line.unitAmountCents * line.quantity,
-    0,
-  )
-  const shippingCents = localPickup ? 0 : shippingCentsForLines(lines)
-  return {
-    lines,
-    subtotalCents,
-    shippingCents,
-    totalCents: subtotalCents + shippingCents,
-  }
+  // Existing free-shipping eligibility is based on regular pre-discount merchandise.
+  const originalSubtotalCents=original.reduce((sum,line)=>sum+line.unitAmountCents*line.quantity,0)
+  const shippingCents=localPickup?0:shippingCentsForLines(original)
+  const {lines,discountCents,applied}=applyBundles(original,rules)
+  const subtotalCents=lines.reduce((sum,line)=>sum+line.unitAmountCents*line.quantity,0)
+  if(subtotalCents!==originalSubtotalCents-discountCents)throw new Error('bundle_totals_mismatch')
+  return {lines,originalSubtotalCents,discountCents,applied,subtotalCents,shippingCents,totalCents:subtotalCents+shippingCents}
 }

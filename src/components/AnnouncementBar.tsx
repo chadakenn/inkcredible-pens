@@ -6,11 +6,15 @@ const STORAGE_KEY = 'inkcredible-announce-dismissed'
 export default function AnnouncementBar() {
   const [visible, setVisible] = useState(false)
   const [message, setMessage] = useState('Handmade to order')
+  const [specials,setSpecials]=useState<string[]>([])
 
   useEffect(() => {
     let active = true
     void fetch('/api/store-settings').then((response) => response.json()).then((data) => {
-      if (!active || data?.settings?.announcement?.enabled === false) return
+      if (!active) return
+      const offers=(Array.isArray(data?.settings?.bundles)?data.settings.bundles:[]).filter((r:{enabled?:boolean})=>r.enabled).map((r:{quantity:number;category:string;priceCents:number})=>r.quantity+' '+r.category.toLowerCase()+' for $'+(r.priceCents/100).toFixed(r.priceCents%100?2:0))
+      setSpecials(offers)
+      if (data?.settings?.announcement?.enabled === false) return
       setMessage(String(data?.settings?.announcement?.message || 'Handmade to order'))
       try { if (sessionStorage.getItem(STORAGE_KEY) === '1') return } catch { /* ignore */ }
       setVisible(true)
@@ -18,7 +22,7 @@ export default function AnnouncementBar() {
     return () => { active = false }
   }, [])
 
-  if (!visible) return null
+  if (!visible && !specials.length) return null
 
   const dismiss = () => {
     setVisible(false)
@@ -29,8 +33,9 @@ export default function AnnouncementBar() {
     }
   }
 
-  return (
-    <div className="relative z-50 border-b border-line/60 bg-ink-2/95 text-center text-[11px] font-bold leading-snug text-cream sm:text-xs">
+  return (<>
+    {specials.length>0&&<div className="bg-gradient-to-r from-pink via-lavender to-cyan px-4 py-3 text-center font-display text-base font-extrabold text-black sm:text-lg"><span className="mr-2">SALE</span>{specials.join(' · ')} <span className="text-xs font-bold">Mix & match · complete bundles only</span></div>}
+    {visible&&<div className="relative z-50 border-b border-line/60 bg-ink-2/95 text-center text-[11px] font-bold leading-snug text-cream sm:text-xs">
       <div className="mx-auto flex max-w-6xl items-center justify-center gap-2 px-10 py-2 sm:px-12">
         <p className="min-w-0">
           <span className="text-lime">{message}</span>
@@ -52,6 +57,7 @@ export default function AnnouncementBar() {
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
-    </div>
+    </div>}
+    </>
   )
 }

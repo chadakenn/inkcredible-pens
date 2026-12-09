@@ -1,0 +1,15 @@
+import {useEffect,useState} from 'react'
+import {adminAuthHeaders} from '../../lib/adminAuth'
+type Rule={category:'Pens'|'Stickers';enabled:boolean;quantity:number;priceCents:number}
+const defaults:Rule[]=[{category:'Pens',enabled:false,quantity:3,priceCents:1500},{category:'Stickers',enabled:false,quantity:6,priceCents:1500}]
+export default function SpecialsPanel(){
+  const [rules,setRules]=useState<Rule[]>(defaults)
+  const [ready,setReady]=useState(false)
+  const [busy,setBusy]=useState(false)
+  const [message,setMessage]=useState('')
+  useEffect(()=>{let active=true;void fetch('/api/store-settings',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(!active)return; if(!Array.isArray(d.settings?.bundles))throw Error();setRules(defaults.map(v=>d.settings.bundles.find((r:Rule)=>r.category===v.category)??v));setReady(true)}).catch(()=>{if(active)setMessage('Could not load specials. Refresh the page.')});return()=>{active=false}},[])
+  const update=(i:number,patch:Partial<Rule>)=>setRules(rows=>rows.map((r,j)=>i===j?{...r,...patch}:r))
+  const valid=rules.every(r=>Number.isInteger(r.quantity)&&r.quantity>=2&&r.quantity<=30&&Number.isInteger(r.priceCents)&&r.priceCents>=1&&r.priceCents<=1000000)
+  async function save(){if(!ready||!valid||busy||!window.confirm('Apply these bundle specials to the live shop and checkout?'))return;setBusy(true);setMessage('');try{const r=await fetch('/api/admin/store-settings',{method:'PATCH',headers:adminAuthHeaders({'Content-Type':'application/json'}),body:JSON.stringify({bundles:rules})});if(!r.ok)throw Error();setMessage('Specials saved.')}catch{setMessage('Could not save specials.')}finally{setBusy(false)}}
+  return <section className="space-y-4"><p className="text-mute">Mix and match eligible products within each category. Only complete bundles receive a discount; leftovers keep their regular price. Custom print orders are excluded.</p>{rules.map((r,i)=><article key={r.category} className="space-y-3 rounded-xl border border-line bg-ink-2 p-4"><label className="flex items-center gap-3 font-bold"><input type="checkbox" checked={r.enabled} disabled={!ready||busy} onChange={e=>update(i,{enabled:e.target.checked})}/>{r.category} special</label><div className="grid grid-cols-2 gap-3"><label>Quantity<input className="block w-full rounded border border-line bg-ink p-2" type="number" min="2" max="30" value={r.quantity} disabled={!ready||busy} onChange={e=>update(i,{quantity:Number(e.target.value)})}/></label><label>Bundle price ($)<input className="block w-full rounded border border-line bg-ink p-2" type="number" min="0.01" step="0.01" value={r.priceCents/100} disabled={!ready||busy} onChange={e=>update(i,{priceCents:Math.round(Number(e.target.value)*100)})}/></label></div><p className="text-lime">{r.enabled?'Active after saving: ':'Disabled: '}{r.quantity} {r.category.toLowerCase()} for ${(r.priceCents/100).toFixed(2)}</p></article>)}<button type="button" className="btn-primary" disabled={!ready||busy||!valid} onClick={()=>void save()}>Save specials</button>{message&&<p role="status">{message}</p>}</section>
+}
