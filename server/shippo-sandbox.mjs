@@ -14,8 +14,8 @@ export function testShipment(parcel = { length: 8, width: 6, height: 2, weight: 
   }
   // Public business/example addresses only; no customer contact details.
   return {
-    address_from: {name:'Inkcredible Sandbox',street1:'215 W Main St',city:'Findlay',state:'OH',zip:'45840',country:'US'},
-    address_to: {name:'Sandbox Recipient',street1:'1 Microsoft Way',city:'Redmond',state:'WA',zip:'98052',country:'US'},
+    address_from: {name:'Inkcredible Sandbox',street1:'731 Market St',city:'San Francisco',state:'CA',zip:'94103',country:'US',phone:'4155550100',email:'sender@example.com'},
+    address_to: {name:'Sandbox Recipient',street1:'1 Microsoft Way',city:'Redmond',state:'WA',zip:'98052',country:'US',phone:'4255550100',email:'recipient@example.com'},
     parcels: [{...clean,distance_unit:'in',mass_unit:'oz'}],
     async: false, metadata:'INKCREDIBLE TEST ONLY'
   };
