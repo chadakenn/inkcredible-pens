@@ -108,7 +108,7 @@ export default function CustomPhotoFreshie() {
 
   const addFreshie = () => {
     if (!artworkUrl) { setError('Upload the photo you want printed first.'); return }
-    if (!scent) { setError('Choose a scent first.'); return }
+    if (!scent || !scents.includes(scent)) { setError('Choose a scent first.'); return }
     const custom = sanitizeCustomMeta({
       type: 'photo-freshie',
       photoFreshieSize: '3-inch round',
@@ -201,8 +201,8 @@ export default function CustomPhotoFreshie() {
               <div className="mt-3 grid gap-2 sm:grid-cols-2">{PHOTO_STYLES.map(option => <button key={option.label} type="button" aria-pressed={photoStyle.label === option.label} onClick={() => setPhotoStyle(option)} className={`rounded-2xl border p-3 text-left transition ${photoStyle.label === option.label ? 'border-lime bg-lime/10' : 'border-line bg-ink hover:border-lime/50'}`}><span className="flex justify-between gap-2 text-sm font-bold text-cream"><span>{option.label}</span><span className="text-lime">${option.price}</span></span><span className="mt-1 block text-xs text-mute">{option.description}</span></button>)}</div>
             </div>
             <div className="rounded-3xl border border-line bg-ink-2 p-5">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-mute">Choose a scent</p>
-              {scents.length ? <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2">{scents.map((name) => <button key={name} type="button" onClick={() => { setScent(name); setError(null) }} aria-pressed={scent === name} className={`min-h-12 rounded-2xl border px-3 py-2 text-sm font-bold transition ${scent === name ? 'border-lime bg-lime text-ink' : 'border-line bg-ink text-cream hover:border-lime/50'}`}>{name}</button>)}</div> : <p className="mt-3 rounded-xl border border-pink/30 bg-pink/10 p-3 text-sm text-pink">No scents are available right now.</p>}
+              <label htmlFor="photo-freshie-scent" className="text-xs font-extrabold uppercase tracking-wider text-mute">Choose a scent</label>
+              {scents.length ? <select id="photo-freshie-scent" value={scent} required onChange={(event) => { setScent(event.target.value); setError(null) }} className="mt-3 min-h-12 w-full rounded-2xl border border-line bg-ink px-4 py-3 text-base font-bold text-cream outline-none focus:border-lime"><option value="" disabled>Select a scent…</option>{scents.map((name) => <option key={name} value={name}>{name}</option>)}</select> : <p className="mt-3 rounded-xl border border-pink/30 bg-pink/10 p-3 text-sm text-pink">No scents are available right now.</p>}
             </div>
 
             <div className="rounded-3xl border border-line bg-ink-2 p-5">
