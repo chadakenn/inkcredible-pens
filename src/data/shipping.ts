@@ -1,6 +1,7 @@
 import type { CartItem } from '../store/cart'
 
 export const FLAT_SHIPPING_CENTS = 800
+export const BANNER_SHIPPING_CENTS = 3000
 export const FREE_SHIPPING_THRESHOLD = 100
 export const FREE_SHIPPING_THRESHOLD_CENTS = FREE_SHIPPING_THRESHOLD * 100
 export const CANVAS_SHIPPING_CENTS_BY_SIZE: Record<string, number> = {
@@ -30,17 +31,20 @@ export function shippingCentsForCart(items: CartItem[]): number {
   let stickerSubtotalCents = 0
   let otherSubtotalCents = 0
   let canvasShippingCents = 0
+  let bannerShippingCents = 0
   for (const item of items) {
     if (item.product.custom?.estimateOnly === true) continue
     const lineCents = Math.round(item.product.price * 100) * item.qty
-    if (isCanvas(item)) {
+    if (item.product.custom?.type === 'banner' || item.product.category.toLowerCase() === 'banners') {
+      bannerShippingCents = BANNER_SHIPPING_CENTS
+    } else if (isCanvas(item)) {
       canvasShippingCents = Math.max(canvasShippingCents, CANVAS_SHIPPING_CENTS_BY_SIZE[normalizedCanvasSize(item)] ?? 1500)
     } else if (isSticker(item)) stickerSubtotalCents += lineCents
     else otherSubtotalCents += lineCents
   }
   const stickerShipping = stickerSubtotalCents > 0 && stickerSubtotalCents < FREE_SHIPPING_THRESHOLD_CENTS ? FLAT_SHIPPING_CENTS : 0
   const otherShipping = otherSubtotalCents > 0 ? FLAT_SHIPPING_CENTS : 0
-  return stickerShipping + otherShipping + canvasShippingCents
+  return stickerShipping + otherShipping + canvasShippingCents + bannerShippingCents
 }
 export function shippingDollarsForCart(items: CartItem[]): number {
   return shippingCentsForCart(items) / 100

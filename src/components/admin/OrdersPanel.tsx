@@ -102,7 +102,7 @@ function itemMetaLine(custom?: CustomLogoMeta): string | null {
     return `${size}${pixels}${dpi}`
   }
   if (custom.type === 'photo-freshie') {
-    return `${custom.photoFreshieSize || '3-inch round'} · Scent: ${custom.freshieScent || 'Not selected'}`
+    return `${custom.photoFreshieSize || '3-inch round'} · Scent: ${custom.freshieScent || 'Not selected'} · Photo style: ${custom.selectedOptions?.['Photo style'] || 'Original photo'}`
   }
   if (custom.type === 'banner') {
     return formatBannerCartMeta(custom.bannerSizeLabel, custom.bannerSides)

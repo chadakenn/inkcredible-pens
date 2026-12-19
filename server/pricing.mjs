@@ -13,6 +13,7 @@ const CATALOG_FILE = path.resolve(__dirname, '../data/catalog/products.json')
 const CATALOG_SEED = path.join(__dirname, 'catalog-seed.json')
 
 export const FLAT_SHIPPING_CENTS = 800
+export const BANNER_SHIPPING_CENTS = 3000
 export const FREE_SHIPPING_THRESHOLD_CENTS = 10000
 export const CANVAS_SHIPPING_CENTS_BY_SIZE = { '12x16': 1500, '16x20': 2000, '20x32': 3000 }
 
@@ -27,17 +28,20 @@ export function shippingCentsForLines(lines) {
   let stickerSubtotalCents = 0
   let otherSubtotalCents = 0
   let canvasShippingCents = 0
+  let bannerShippingCents = 0
   for (const line of lines) {
     const lineCents = line.unitAmountCents * line.quantity
     const category = line.catalogId ? catalogProductById(line.catalogId)?.category?.toLowerCase() : ''
-    if (line.custom?.type === 'canvas' || category === 'canvas') {
+    if (line.custom?.type === 'banner' || category === 'banners') {
+      bannerShippingCents = BANNER_SHIPPING_CENTS
+    } else if (line.custom?.type === 'canvas' || category === 'canvas') {
       canvasShippingCents = Math.max(canvasShippingCents, CANVAS_SHIPPING_CENTS_BY_SIZE[normalizedCanvasSize(line)] ?? 1500)
     } else if (line.custom?.type === 'logo' || category === 'stickers') stickerSubtotalCents += lineCents
     else otherSubtotalCents += lineCents
   }
   const stickerShipping = stickerSubtotalCents > 0 && stickerSubtotalCents < FREE_SHIPPING_THRESHOLD_CENTS ? FLAT_SHIPPING_CENTS : 0
   const otherShipping = otherSubtotalCents > 0 ? FLAT_SHIPPING_CENTS : 0
-  return stickerShipping + otherShipping + canvasShippingCents
+  return stickerShipping + otherShipping + canvasShippingCents + bannerShippingCents
 }
 
 function roundMoney(n) {
@@ -117,14 +121,18 @@ function priceLogoStickers(config) {
 function pricePhotoFreshie(config) {
   const scent = String(config?.freshieScent || '').trim().slice(0, 80)
   if (!scent) throw Object.assign(new Error('missing_freshie_scent'), { code: 'missing_freshie_scent' })
+  const photoStyle = config?.selectedOptions?.['Photo style'] ?? 'Original photo'
+  const styles = ['Original photo', 'Vice City inspired', 'Classic black & white', 'Cartoon Me', 'Watercolor', 'Comic book', 'Memorial tribute']
+  if (!styles.includes(photoStyle)) throw Object.assign(new Error('invalid_photo_style'), { code: 'invalid_photo_style' })
   return {
-    unitDollars: 10,
+    unitDollars: photoStyle === 'Original photo' ? 14 : 18,
     lineName: 'Custom Round Photo Freshie',
-    description: `3-inch round · Scent: ${scent}`,
+    description: `3-inch round · Scent: ${scent} · ${photoStyle}`,
     custom: {
       type: 'photo-freshie',
       photoFreshieSize: '3-inch round',
       freshieScent: scent,
+      selectedOptions: { 'Photo style': photoStyle },
       ...(config?.freshieNote ? { freshieNote: String(config.freshieNote).slice(0, 500) } : {}),
       ...(config?.artworkUrl ? { artworkUrl: config.artworkUrl } : {}),
       ...(config?.artworkId ? { artworkId: config.artworkId } : {}),

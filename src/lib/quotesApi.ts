@@ -6,7 +6,7 @@ export interface QuoteRequest {
   displayCode: string
   createdAt: string
   status: 'requested' | 'payment_sent' | 'paid' | 'cancelled'
-  customer: { email: string; name: string; address?: string; city?: string; state?: string; zip?: string }
+  customer: { email: string; name: string; address?: string; city?: string; state?: string; zip?: string; fulfillment?: 'pickup' | 'shipping' }
   items: { name: string; qty: number; estimate: number; custom?: CustomLogoMeta }[]
   estimateTotal: number
   finalPriceCents?: number

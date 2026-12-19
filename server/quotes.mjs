@@ -37,7 +37,19 @@ export function normalizeQuoteItems(raw) {
     }
   })
 }
-export function quoteShippingCents(finalPriceCents) { return finalPriceCents > 6000 ? 0 : 800 }
+export const BANNER_QUOTE_MIN_SHIPPING_CENTS = 3000
+export function bannerQuoteMinimumShippingCents(quote) {
+  if (quote?.customer?.fulfillment === 'pickup') return 0
+  return quote?.items?.some(item => item.custom?.type === 'banner' || item.custom?.bannerSizeId || item.custom?.bannerSizeLabel) ? BANNER_QUOTE_MIN_SHIPPING_CENTS : 0
+}
+export function quoteShippingCents(finalPriceCents, quote) {
+  if (quote?.customer?.fulfillment === 'pickup') return 0
+  return bannerQuoteMinimumShippingCents(quote) || (finalPriceCents > 6000 ? 0 : 800)
+}
+export function approvedQuoteShippingCents(quote, requestedShippingCents) {
+  if (quote?.customer?.fulfillment === 'pickup') return 0
+  return Math.max(bannerQuoteMinimumShippingCents(quote), requestedShippingCents)
+}
 
 export function listQuotes() { return [...readQuotes()].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)) }
 export function markQuotePaid(id, orderId) {
@@ -94,13 +106,13 @@ export function mountQuotes(app, { createPaymentSession }) {
     const finalPriceCents = Math.round(Number(req.body?.finalPrice) * 100)
     if (!Number.isInteger(finalPriceCents) || finalPriceCents < 100 || finalPriceCents > 1_000_000_00) return res.status(400).json({ error: 'invalid_final_price' })
     const requestedShippingCents = req.body?.shipping == null || req.body?.shipping === ''
-      ? quoteShippingCents(finalPriceCents)
+      ? quoteShippingCents(finalPriceCents, quotes[index])
       : Math.round(Number(req.body.shipping) * 100)
     if (!Number.isInteger(requestedShippingCents) || requestedShippingCents < 0 || requestedShippingCents > 50_000) return res.status(400).json({ error: 'invalid_shipping' })
     const managerMessage = clean(req.body?.managerMessage, 1000)
     const turnaround = clean(req.body?.turnaround, 120)
     try {
-      const payment = await createPaymentSession(quotes[index], finalPriceCents, requestedShippingCents)
+      const payment = await createPaymentSession(quotes[index], finalPriceCents, approvedQuoteShippingCents(quotes[index], requestedShippingCents))
       const paymentRevision = Math.max(0, Number(quotes[index].paymentRevision) || 0) + 1
       quotes[index] = { ...quotes[index], status: 'payment_sent', finalPriceCents, shippingCents: payment.shippingCents, managerMessage, turnaround, paymentRevision, paymentUrl: payment.url, stripeSessionId: payment.sessionId, paymentSentAt: new Date().toISOString() }
       writeQuotes(quotes)

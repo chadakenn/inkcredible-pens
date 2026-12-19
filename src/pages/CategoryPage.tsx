@@ -87,7 +87,7 @@ const studioCards = [
   {
     to: '/custom/photo-freshie',
     title: 'Photo freshie',
-    blurb: 'A 3-inch round scented freshie with your photo in the center — $10.',
+    blurb: 'A 3-inch round scented freshie with your photo — from $14, or $18 with an artistic edit.',
     label: 'Configurator',
     labelClass: 'text-lime',
     border: 'border-lime/40 hover:border-lime/70',
