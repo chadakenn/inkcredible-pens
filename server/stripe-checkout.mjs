@@ -17,7 +17,7 @@ import { mountScents } from './scents.mjs'
 import { mountCustomerFiles } from './customer-files.mjs'
 import { mountProofs } from './proofs.mjs'
 import { mountListingsMcp } from './listings-mcp.mjs'
-import { markQuotePaid, mountQuotes, quoteShippingCents } from './quotes.mjs'
+import { markQuotePaid, mountQuotes, quoteShippingCents, approvedQuoteShippingCents } from './quotes.mjs'
 import { assertAdminPinSafeToBoot, mountAdminAuth } from './adminAuth.mjs'
 import { activityMiddleware, mountActivity } from './activity.mjs'
 import { mountStoreSettings } from './store-settings.mjs'
@@ -460,9 +460,9 @@ function fulfillCheckoutSession(session) {
 
 async function createQuotePaymentSession(quote, finalPriceCents, requestedShippingCents) {
   if (!secret) throw new Error('missing_stripe_key')
-  const shippingCents = Number.isInteger(requestedShippingCents)
+  const shippingCents = approvedQuoteShippingCents(quote, Number.isInteger(requestedShippingCents)
     ? requestedShippingCents
-    : quoteShippingCents(finalPriceCents)
+    : quoteShippingCents(finalPriceCents, quote))
   const checkoutId = newCheckoutId()
   const quantity = quote.items.reduce((sum, item) => sum + Math.max(1, Number(item.qty) || 1), 0)
   const estimatedTotal = quote.items.reduce((sum, item) => sum + Math.max(0, Number(item.estimate) || 0) * Math.max(1, Number(item.qty) || 1), 0)
@@ -492,8 +492,10 @@ async function createQuotePaymentSession(quote, finalPriceCents, requestedShippi
   const session = await stripe.checkout.sessions.create({
     mode: 'payment', customer_email: quote.customer.email, client_reference_id: checkoutId,
     line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: finalPriceCents, product_data: { name: `Inkcredible custom project ${quote.displayCode}`, description: summary } } }],
-    shipping_address_collection: { allowed_countries: ['US'] },
-    shipping_options: [{ shipping_rate_data: { type: 'fixed_amount', fixed_amount: { amount: shippingCents, currency: 'usd' }, display_name: shippingCents === 0 ? 'Free shipping' : 'Standard shipping' } }],
+    ...(quote.customer.fulfillment === 'pickup' ? {} : {
+      shipping_address_collection: { allowed_countries: ['US'] },
+      shipping_options: [{ shipping_rate_data: { type: 'fixed_amount', fixed_amount: { amount: shippingCents, currency: 'usd' }, display_name: shippingCents === 0 ? 'Free shipping' : 'Standard shipping' } }],
+    }),
     success_url: `${DEFAULT_ORIGIN}/checkout?success=1&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${DEFAULT_ORIGIN}/checkout?canceled=1`,
     metadata: { checkoutId, quoteId: quote.id, shippingCents: String(shippingCents), subtotalCents: String(finalPriceCents), quotedItems: String(quantity) },

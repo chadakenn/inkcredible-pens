@@ -9,4 +9,6 @@ assert.equal(shippingCentsForLines([line(10000, { type: 'logo' }), line(12000, {
 assert.equal(shippingCentsForLines([line(3500, { type: 'canvas', canvasSizeId: '12x16' })]), 1500)
 assert.equal(shippingCentsForLines([line(6500, { type: 'canvas', canvasSizeId: '16x20' })]), 2000)
 assert.equal(shippingCentsForLines([line(8500, { type: 'canvas', canvasSizeId: '20x32' })]), 3000)
+assert.equal(shippingCentsForLines([line(8000, { type: 'banner' })]), 3000)
+assert.equal(shippingCentsForLines([line(8000, { type: 'banner' }), line(1400, { type: 'photo-freshie' })]), 3800)
 console.log('shipping boundary regression test passed')

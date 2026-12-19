@@ -24,7 +24,7 @@ export default function ShippingReturns() {
           <Truck className="h-7 w-7 text-cyan" />
           <h2 className="mt-3 font-display text-2xl text-cream">Shipping</h2>
           <ul className="mt-4 space-y-3 text-sm leading-relaxed text-mute">
-            <li><strong className="text-cream">United States:</strong> Stickers under $100 ship for $8. Other merchandise ships for $8.</li>
+            <li><strong className="text-cream">United States:</strong> Stickers under $100 ship for $8. Other regular merchandise ships for $8. Custom banner shipping starts at $30 and is confirmed on the quote.</li>
             <li><strong className="text-cream">Free shipping:</strong> Sticker purchases of $100 or more ship free. Canvas shipping remains separate.</li>
             <li><strong className="text-cream">Canvas:</strong> 12×16 is $15, 16×20 is $20, and 20×32 is $30.</li>\n            <li><strong className="text-cream">Tracking:</strong> We email tracking information when your order ships.</li>
           </ul>

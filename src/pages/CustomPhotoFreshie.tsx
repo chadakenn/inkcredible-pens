@@ -12,7 +12,15 @@ import { useCart } from '../store/cart'
 import { useScents } from '../store/scents'
 
 const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.png,.jpg,.jpeg,.webp,.gif,.svg'
-const PRICE = 10
+const PHOTO_STYLES = [
+  { label: 'Original photo', description: 'Basic crop and fit; keep your original photo.', price: 14 },
+  { label: 'Vice City inspired', description: 'Neon tropical video-game-inspired illustration.', price: 18 },
+  { label: 'Classic black & white', description: 'Timeless high-contrast monochrome portrait.', price: 18 },
+  { label: 'Cartoon Me', description: 'Playful animated-style portrait.', price: 18 },
+  { label: 'Watercolor', description: 'Soft painted colors and artistic detail.', price: 18 },
+  { label: 'Comic book', description: 'Bold outlines and graphic pop-art colors.', price: 18 },
+  { label: 'Memorial tribute', description: 'Soft backgrounds with optional remembrance text.', price: 18 },
+] as const
 
 export default function CustomPhotoFreshie() {
   useDocumentTitle('Custom photo freshie')
@@ -20,6 +28,8 @@ export default function CustomPhotoFreshie() {
   const scents = useScents((state) => state.scents)
   const fileRef = useRef<HTMLInputElement>(null)
   const [scent, setScent] = useState('')
+  const [photoStyle, setPhotoStyle] = useState<(typeof PHOTO_STYLES)[number]>(PHOTO_STYLES[0])
+  const price = photoStyle.price
   const [note, setNote] = useState('')
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [logoPreviewData, setLogoPreviewData] = useState<string | null>(null)
@@ -103,6 +113,7 @@ export default function CustomPhotoFreshie() {
       type: 'photo-freshie',
       photoFreshieSize: '3-inch round',
       freshieScent: scent,
+      selectedOptions: { 'Photo style': photoStyle.label },
       freshieNote: note.trim() || undefined,
       logoDataUrl: logoPreviewData || undefined,
       artworkUrl,
@@ -114,8 +125,8 @@ export default function CustomPhotoFreshie() {
       id: `custom-photo-freshie-${Date.now().toString(36)}`,
       name: 'Custom Round Photo Freshie',
       category: 'Custom',
-      price: PRICE,
-      tagline: `3-inch round · ${scent}`,
+      price,
+      tagline: `3-inch round · ${scent} · ${photoStyle.label}`,
       description: 'A round scented car freshie with your photo printed in the center.',
       accent: '#c8f542',
       badge: 'Custom photo',
@@ -142,7 +153,7 @@ export default function CustomPhotoFreshie() {
             <h1 className="font-display text-3xl leading-tight sm:text-4xl">Round Photo Freshie</h1>
             <p className="mt-2 max-w-xl text-sm text-mute sm:text-base">Upload a favorite photo, choose the scent, and Kellie will make it ready to hang.</p>
           </div>
-          <p className="font-display text-3xl text-lime">$10.00</p>
+          <p className="font-display text-3xl text-lime">${price.toFixed(2)}</p>
         </div>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
@@ -185,6 +196,11 @@ export default function CustomPhotoFreshie() {
 
           <section className="space-y-4">
             <div className="rounded-3xl border border-line bg-ink-2 p-5">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-mute">Choose your photo style</p>
+              <p className="mt-2 text-sm text-mute">Edited styles include design work by our team. The uploaded preview shows your original photo, not the finished artwork.</p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">{PHOTO_STYLES.map(option => <button key={option.label} type="button" aria-pressed={photoStyle.label === option.label} onClick={() => setPhotoStyle(option)} className={`rounded-2xl border p-3 text-left transition ${photoStyle.label === option.label ? 'border-lime bg-lime/10' : 'border-line bg-ink hover:border-lime/50'}`}><span className="flex justify-between gap-2 text-sm font-bold text-cream"><span>{option.label}</span><span className="text-lime">${option.price}</span></span><span className="mt-1 block text-xs text-mute">{option.description}</span></button>)}</div>
+            </div>
+            <div className="rounded-3xl border border-line bg-ink-2 p-5">
               <p className="text-xs font-extrabold uppercase tracking-wider text-mute">Choose a scent</p>
               {scents.length ? <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2">{scents.map((name) => <button key={name} type="button" onClick={() => { setScent(name); setError(null) }} aria-pressed={scent === name} className={`min-h-12 rounded-2xl border px-3 py-2 text-sm font-bold transition ${scent === name ? 'border-lime bg-lime text-ink' : 'border-line bg-ink text-cream hover:border-lime/50'}`}>{name}</button>)}</div> : <p className="mt-3 rounded-xl border border-pink/30 bg-pink/10 p-3 text-sm text-pink">No scents are available right now.</p>}
             </div>
@@ -196,7 +212,7 @@ export default function CustomPhotoFreshie() {
 
             {error && <p role="alert" className="rounded-2xl border border-pink/40 bg-pink/10 p-4 text-sm font-bold text-pink">{error}</p>}
             {uploading && <p role="status" className="rounded-2xl border border-cyan/40 bg-cyan/10 p-4 text-sm font-bold text-cyan">Saving your artwork securely…</p>}
-            <button type="button" onClick={addFreshie} disabled={uploading || !scents.length} className="btn-primary min-h-12 w-full disabled:cursor-not-allowed disabled:opacity-50"><ShoppingBag className="h-5 w-5" /> Add to cart — $10.00</button>
+            <button type="button" onClick={addFreshie} disabled={uploading || !scents.length} className="btn-primary min-h-12 w-full disabled:cursor-not-allowed disabled:opacity-50"><ShoppingBag className="h-5 w-5" /> Add to cart — ${price.toFixed(2)}</button>
             <p className="text-center text-xs text-mute">Your original artwork stays protected and is attached to the paid order for Kellie.</p>
           </section>
         </div>

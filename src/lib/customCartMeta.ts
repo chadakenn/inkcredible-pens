@@ -24,7 +24,7 @@ export function formatCustomCartMeta(custom: CustomLogoMeta | undefined): string
     return formatBusinessCardsCartMeta(custom.cardPackQty)
   }
   if (custom.type === 'photo-freshie') {
-    return [custom.photoFreshieSize || '3-inch round', custom.freshieScent]
+    return [custom.photoFreshieSize || '3-inch round', custom.freshieScent, custom.selectedOptions?.['Photo style'] || 'Original photo']
       .filter(Boolean)
       .join(' · ')
   }
